@@ -141,3 +141,9 @@ dashboard-marketing-*.json
 # Build and runtime output
 dist/
 .vercel/
+
+# Google Cloud Credentials
+*dashboard-marketing-510104-0d9bcaf1f337.jsonnotepad .gitignore
+
+# Private Google Cloud Credentials
+dashboard-marketing-510104-0d9bcaf1f337.json

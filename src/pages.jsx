@@ -9,18 +9,18 @@ import { apiRequest, downloadCsv, formatDate, requestId } from './api';
 import { useAuth } from './auth';
 import { useWorkspace } from './layout';
 
-function PageHeading({ eyebrow, title, description, action }) {
+export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading">
     <div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>
     {action && <div className="heading-action">{action}</div>}
   </div>;
 }
 
-function ErrorPanel({ message, onRetry }) {
+export function ErrorPanel({ message, onRetry }) {
   return <div className="error-panel"><ShieldAlert size={22} /><div><strong>Data belum dapat dimuat</strong><p>{message}</p></div><button className="button button-secondary" onClick={onRetry}><RefreshCw size={16} />Coba lagi</button></div>;
 }
 
-function EmptyPanel({ title = 'Belum ada data', detail = 'Data akan tampil setelah tersedia di spreadsheet RADAR.', icon: Icon = FileText }) {
+export function EmptyPanel({ title = 'Belum ada data', detail = 'Data akan tampil setelah tersedia di spreadsheet RADAR.', icon: Icon = FileText }) {
   return <div className="empty-panel"><span className="empty-icon"><Icon size={22} /></span><strong>{title}</strong><p>{detail}</p></div>;
 }
 
@@ -75,7 +75,7 @@ const schoolColumns = [
   { key: 'contactName', label: 'Guru BK/BKK' }, { key: 'position', label: 'Jabatan' }, { key: 'whatsapp', label: 'WhatsApp' },
 ];
 
-function TierBadge({ tier }) {
+export function TierBadge({ tier }) {
   const tone = tier === 'Tier 1' ? 'badge-tier-1' : tier === 'Tier 2' ? 'badge-tier-2' : tier === 'Tier 3' ? 'badge-tier-3' : 'badge-tier-none';
   return <span className={`tier-badge ${tone}`}><i />{tier || 'Belum Ditentukan'}</span>;
 }

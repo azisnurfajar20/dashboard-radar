@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth';
 import { ProtectedLayout } from './layout';
 import { DashboardPage, LogsPage, NotFoundPage, PeriodsPage, SchoolsPage } from './pages';
+import { MarketingCalendarPage, MarketingListPage } from './marketing-pages';
 import { LoginPage } from './login';
 import './assets/css/theme.css';
 import './styles.css';
@@ -14,6 +15,9 @@ function App() {
     <Route element={<ProtectedLayout />}>
       <Route index element={<DashboardPage />} />
       <Route path="schools" element={<SchoolsPage />} />
+      <Route path="visits" element={<MarketingListPage type="visits" />} />
+      <Route path="presentations" element={<MarketingListPage type="presentations" />} />
+      <Route path="calendar" element={<MarketingCalendarPage />} />
       <Route path="periods" element={<PeriodsPage />} />
       <Route path="logs" element={<LogsPage />} />
       <Route path="*" element={<NotFoundPage />} />

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { activityPatch, availableActivityFields, filterMarketingRecords, marketingActivities, marketingEvents, marketingRecords } from './marketing.mjs';
+import { calendarDate } from '../src/marketing-dates.js';
 
 const clean = value => String(value ?? '').trim();
 const normalizeKey = value => clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -88,17 +90,23 @@ function auditOperation(tables, user, { action, entity, referenceId, periodId, s
   return { table: 'audit', rowNumber, record };
 }
 
-async function requestReplay(sheets, requestId) {
+async function requestReplay(sheets, requestId, scope) {
   if (!requestId) return null;
   const match = await sheets.getRequest(requestId, { force: true });
+  if (match && scope && Object.entries(scope).some(([field, expected]) => clean(match[field]) !== expected)) {
+    throw appError(409, 'DUPLICATE_REQUEST');
+  }
   return match ? { replayed: true, id: clean(match.id_referensi), action: clean(match.aksi) } : null;
 }
 
-async function commit(sheets, operations, requestId) {
+async function commit(sheets, operations, requestId, scope, guards) {
   try {
-    await sheets.writeBatch(operations);
+    await sheets.writeBatch(operations, guards);
   } catch (error) {
-    const replay = await requestReplay(sheets, requestId).catch(() => null);
+    const replay = await requestReplay(sheets, requestId, scope).catch(cause => {
+      if (cause.code === 'DUPLICATE_REQUEST') throw cause;
+      return null;
+    });
     if (replay) return replay;
     throw error;
   }
@@ -157,8 +165,12 @@ function spreadsheetDate(value) {
   }
   const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(raw);
   if (local) return new Date(Date.UTC(Number(local[3]), Number(local[2]) - 1, Number(local[1]), Number(local[4] || 0), Number(local[5] || 0), Number(local[6] || 0)) - 7 * 3_600_000);
-  const result = new Date(raw);
-  return Number.isNaN(result.getTime()) ? null : result;
+  const date = calendarDate(raw);
+  if (/^\d{4}-\d{2}-\d{2}[T ]/.test(raw) && date) {
+    const offset = /(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? '' : '+07:00';
+    return new Date(raw.replace(' ', 'T') + offset);
+  }
+  return date ? new Date(date + 'T00:00:00+07:00') : null;
 }
 
 function validateName(value, code = 'INVALID_NAME') {
@@ -219,6 +231,15 @@ function segmentRecord(segment, schoolId, periodId, tier, updatedAt) {
 }
 
 export function createDomain({ sheets }) {
+  let writeQueue = Promise.resolve();
+
+  function serializeWrite(write) {
+    return (...args) => {
+      const pending = writeQueue.then(() => write(...args));
+      writeQueue = pending.catch(() => {});
+      return pending;
+    };
+  }
   async function bootstrap(periodId) {
     const tables = await sheets.readTables();
     const { periods, selected } = choosePeriod(tables, periodId);
@@ -432,5 +453,85 @@ export function createDomain({ sheets }) {
     };
   }
 
-  return { bootstrap, listSchools, saveSchool, createPeriod, periodAction, updatePeriod, auditLog };
+  async function listMarketing(type, query) {
+    const tables = await sheets.readTables();
+    const { selected } = choosePeriod(tables, clean(query.periodId));
+    const segments = type === 'visits' ? segmentsForPeriod(tables, selected.id) : new Map();
+    const records = marketingRecords(tables, type, selected.id, segments);
+    return {
+      records: filterMarketingRecords(records, type, query),
+      fields: availableActivityFields(tables[type], type),
+      periodId: selected.id,
+      locked: selected.locked,
+    };
+  }
+
+  async function calendar(query) {
+    const tables = await sheets.readTables();
+    const { selected } = choosePeriod(tables, clean(query.periodId));
+    const segments = segmentsForPeriod(tables, selected.id);
+    return { events: marketingEvents(tables, selected.id, segments, query.month), periodId: selected.id };
+  }
+
+  async function saveMarketing(type, user, input, requestIdValue, existingId = '') {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw appError(400, 'INVALID_BODY');
+    const periodId = typeof input.periodId === 'string' ? clean(input.periodId) : '';
+    if (!periodId) throw appError(400, 'PERIOD_REQUIRED');
+    if (input.schoolId !== undefined && typeof input.schoolId !== 'string') throw appError(400, 'INVALID_SCHOOL_REFERENCE');
+    if (existingId && typeof input.expectedUpdatedAt !== 'string') throw appError(400, 'INVALID_BODY');
+
+    const requestId = newRequestId(requestIdValue);
+    const tables = await sheets.readTables({ force: true });
+    const table = tables[type];
+    const entity = table.definition.title;
+    const action = existingId ? 'UPDATE' : 'CREATE';
+    const scope = { entitas: entity, aksi: action, id_periode: periodId };
+    if (existingId) scope.id_referensi = existingId;
+    const replay = await requestReplay(sheets, requestId, scope);
+    if (replay) return { ...replay, requestId };
+
+    const period = ensureOpenPeriod(tables, periodId);
+    const matches = existingId ? byId(tables, type, existingId) : [];
+    if (matches.length > 1) throw appError(409, 'DUPLICATE_ID');
+    const old = matches[0];
+    if (existingId && (!old || clean(old.id_periode) !== periodId)) throw appError(404, 'DATA_NOT_FOUND');
+    if (old && clean(old.updated_at) !== input.expectedUpdatedAt) throw appError(409, 'DATA_CONFLICT');
+
+    const patch = activityPatch(table, type, input, old);
+    if (!old || (input.schoolId !== undefined && clean(input.schoolId) !== clean(old.id_sekolah))) {
+      const schoolId = clean(input.schoolId);
+      const schools = schoolId ? byId(tables, 'schools', schoolId) : [];
+      if (schools.length !== 1) throw appError(400, 'INVALID_SCHOOL_REFERENCE');
+      patch.id_sekolah = schoolId;
+      patch.nama_sekolah_sumber = clean(schools[0]['NAMA SEKOLAH']);
+      if (type === 'visits' && table.headers.includes('tier_sumber')) {
+        patch.tier_sumber = clean(segmentsForPeriod(tables, periodId).get(schoolId)?.tier);
+      }
+    }
+    if (!Object.keys(patch).length) return { id: existingId, requestId, unchanged: true };
+
+    const now = timestamp();
+    const recordId = existingId || id(marketingActivities[type].prefix);
+    if (!old) Object.assign(patch, { [table.definition.id]: recordId, id_periode: periodId, created_at: now });
+    patch.updated_at = now;
+    const schoolName = patch.nama_sekolah_sumber || clean(old?.nama_sekolah_sumber);
+    const log = auditOperation(tables, user, {
+      action, entity, referenceId: recordId, periodId, requestId,
+      summary: `${entity} ${action === 'CREATE' ? 'ditambahkan' : 'diperbarui'}${schoolName ? ` untuk ${schoolName}` : ''}.`,
+    });
+    const result = await commit(sheets, [
+      { table: type, rowNumber: old?.rowNumber || nextRow(table), record: patch, expected: old || null },
+      { ...log, expected: null },
+    ], requestId, scope, [{ table: 'periods', row: period }]);
+    return { id: result.id || recordId, requestId, replayed: result.replayed };
+  }
+
+  return {
+    bootstrap, listSchools, auditLog, listMarketing, calendar,
+    saveSchool: serializeWrite(saveSchool),
+    createPeriod: serializeWrite(createPeriod),
+    periodAction: serializeWrite(periodAction),
+    updatePeriod: serializeWrite(updatePeriod),
+    saveMarketing: serializeWrite(saveMarketing),
+  };
 }

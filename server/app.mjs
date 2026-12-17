@@ -24,7 +24,7 @@ const publicMessages = {
   SHEET_SCHEMA_INVALID: 'Header worksheet RADAR tidak sesuai dengan pemetaan aplikasi. Periksa worksheet tanpa mengubah data.',
   PERIODS_EMPTY: 'Belum ada periode pada worksheet Periode. Tambahkan periode terlebih dahulu.',
   PERIOD_NOT_FOUND: 'Periode tidak ditemukan.',
-  PERIOD_REQUIRED: 'Pilih periode sebelum menyimpan sekolah.',
+  PERIOD_REQUIRED: 'Pilih periode sebelum menyimpan perubahan.',
   PERIOD_LOCKED: 'Periode terkunci. Perubahan data ditolak.',
   ACTIVE_PERIOD_LOCKED: 'Periode aktif lain masih terkunci. Buka kuncinya sebelum mengaktifkan periode ini.',
   DUPLICATE_PERIOD: 'Nama periode tersebut sudah digunakan.',
@@ -40,6 +40,11 @@ const publicMessages = {
   INVALID_REGION: 'Daerah wajib diisi.',
   INVALID_WHATSAPP: 'Nomor WhatsApp hanya boleh berisi angka dan tanda +, spasi, tanda kurung, atau tanda hubung.',
   INVALID_TIER: 'Pilih Tier yang tersedia.',
+  INVALID_FIELD: 'Nilai kolom tidak sesuai atau lebih dari 2.000 karakter.',
+  INVALID_MONTH: 'Bulan kalender tidak valid.',
+  INVALID_STATUS: 'Pilih status atau sistem presentasi yang tersedia di worksheet.',
+  INVALID_SCHOOL_REFERENCE: 'Pilih sekolah yang terdaftar di Database Sekolah.',
+  VISIT_DATE_REQUIRED: 'Tanggal kunjungan wajib diisi.',
   INVALID_REQUEST_ID: 'Permintaan tidak dapat diproses. Muat ulang halaman dan coba kembali.',
   DUPLICATE_REQUEST: 'Permintaan ini sudah pernah diproses.',
   DUPLICATE_SCHOOL: 'Sekolah dengan nama dan daerah tersebut sudah ada.',
@@ -126,6 +131,17 @@ export function createApp({ sheets = createSheetsService(), access, domain } = {
   api.patch('/api/schools/:id', writeLimiter, async (req, res, next) => {
     try { res.json(await operations.saveSchool(req.user, req.body, req.get('Idempotency-Key') || req.body.requestId, req.params.id)); } catch (error) { next(error); }
   });
+  for (const type of ['visits', 'presentations']) {
+    const route = `/api/${type}`;
+    api.get(route, async (req, res) => res.json(await operations.listMarketing(type, req.query)));
+    api.post(route, writeLimiter, async (req, res) => {
+      res.status(201).json(await operations.saveMarketing(type, req.user, req.body, req.get('Idempotency-Key')));
+    });
+    api.patch(route + '/:id', writeLimiter, async (req, res) => {
+      res.json(await operations.saveMarketing(type, req.user, req.body, req.get('Idempotency-Key'), req.params.id));
+    });
+  }
+  api.get('/api/calendar', async (req, res) => res.json(await operations.calendar(req.query)));
   api.get('/api/logs', async (req, res, next) => {
     try { res.json(await operations.auditLog(req.query)); } catch (error) { next(error); }
   });

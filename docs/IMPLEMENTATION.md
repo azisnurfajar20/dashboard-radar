@@ -83,6 +83,9 @@ The Google key was used with a read-only scope for the live inspection. A write 
 - `GET /api/periods`, `POST /api/periods`, `PATCH /api/periods/:id`, `POST /api/periods/:id/actions` — period read, create, edit, activate, close, lock, and unlock.
 - `GET /api/schools` — search, region/Tier filters, stable sorting, and pagination (`all=true` for filtered CSV export).
 - `POST /api/schools`, `PATCH /api/schools/:id` — school master and selected-period segmentation writes in a batched request with an audit row.
+- `GET /api/visits`, `GET /api/presentations` — activities for `periodId`, filterable by school `search`, `status`, and the inclusive `from`/`to` date range. Presentations also accept `presentationStatus`. Their date filter uses the final date when available and the initial request date otherwise.
+- `POST /api/visits`, `POST /api/presentations`, and `PATCH /api/visits/:id` or `PATCH /api/presentations/:id` — activity creation and edits. Send an `Idempotency-Key` header for retriable writes and `expectedUpdatedAt` for edits. Changes are batched with the audit row. Existing visits with an unlinked school display the recorded name and can be edited or linked.
+- `GET /api/calendar?periodId=…&month=YYYY-MM` — Jakarta calendar dates and activity details for the selected month. A presentation appears on its final date, or on its initial request date as tentative. Free-text schedules without a definite date are visible in the presentation list.
 - `GET /api/logs?periodId=…` — paginated audit log for the selected period. Omitting the period returns the full log.
 
 School deletion is intentionally not exposed because the school worksheet has references from other modules. Activity logs are append-only in the UI. Every operational write rechecks current IDs and period locks; updates use `updated_at` when available, and create/update calls include an idempotency key in the audit log.
@@ -101,4 +104,5 @@ Google Sheets lacks unique constraints and a database transaction boundary. RADA
 - Live sheet writes: not run, to keep production records unchanged.
 - The configured Supabase project accepted the publishable key and reported email login enabled. The live Sheets read returned 70 schools, 51 presentation requests, and 48 visits in the active 2026/2027 workspace.
 - All 19 automated tests passed after the header update. The sheet adapter tests cover old and renamed columns, reordered writes, extra columns, and ambiguous or missing fields. Owner-access tests use simulated Supabase identities.
+- The marketing phase added tests for owner access, create and edit, idempotent replay, period isolation and locks, sparse worksheet updates, and Jakarta calendar dates. The three screens were exercised in a browser against test data. A read-only check of the live workbook found 48 sowan visits and 73 presentation requests in the active period.
 - The production build succeeded. Local smoke checks confirmed that the built login page loads the configured public client and an anonymous request to `/api/auth/me` returns HTTP 401.

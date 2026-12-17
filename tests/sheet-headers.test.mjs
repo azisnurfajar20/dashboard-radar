@@ -26,6 +26,22 @@ function workbook(overrides) {
   return { domain: createDomain({ sheets }), sheets, writes };
 }
 
+test('marketing writes sparse values into renamed date and note columns', async () => {
+  const { domain, writes } = workbook({
+    periods,
+    visits: [
+      ['ID SOWAN', 'ID PERIODE', 'ASAL SEKOLAH', 'TANGGAL', 'STATUS KUNJUNGAN', 'TINDAK LANJUT', 'ID SEKOLAH', 'TANGGAL ASLI', 'KETERANGAN', 'HASIL RUMUS', 'TANGGAL FOLLOWUP', 'UPDATED AT'],
+      ['legacy', 'p1', 'Sekolah Lama', 46372.75, 'Done', '', '', 46370, 'lama', 42],
+    ],
+  });
+  await domain.saveMarketing('visits', user, { periodId: 'p1', expectedUpdatedAt: '', notes: 'baru', followUpDate: '2026-12-19' }, 'marketing-edit-1', 'legacy');
+  const [change, log] = writes;
+  assert.equal(change.range, "'Rute Sowan'!A2:L2");
+  assert.deepEqual(change.values[0].slice(0, 11), [null, null, null, null, null, null, null, null, 'baru', null, 46375]);
+  assert.equal(typeof change.values[0][11], 'number');
+  assert.equal(log.range, "'Log Aktivitas'!A2:I2");
+});
+
 const periods = [
   ['Status', ' ID  Periode ', 'Nama Periode', 'Dikunci', 'Tanggal Mulai', 'Created At'],
   ['Aktif', 'p1', '2026/2027', 'Tidak', '2026-01-01', '2026-01-02'],

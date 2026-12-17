@@ -65,6 +65,7 @@ function spreadsheetSerial(value, timezone, dateOnly) {
   }
   const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(raw);
   let parts;
+  let milliseconds = 0;
   if (local) parts = { year: Number(local[3]), month: Number(local[2]), day: Number(local[1]), hour: Number(local[4] || 0), minute: Number(local[5] || 0), second: Number(local[6] || 0) };
   else if (dateOnly && /^(\d{4})-(\d{2})-(\d{2})$/.test(raw)) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -72,13 +73,14 @@ function spreadsheetSerial(value, timezone, dateOnly) {
   } else {
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) return value;
+    milliseconds = date.getUTCMilliseconds();
     const values = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
       timeZone: timezone || 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
     }).formatToParts(date).map(part => [part.type, part.value]));
     parts = { year: Number(values.year), month: Number(values.month), day: Number(values.day), hour: Number(values.hour), minute: Number(values.minute), second: Number(values.second) };
   }
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) / 86_400_000 + 25_569;
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second, milliseconds) / 86_400_000 + 25_569;
 }
 
 export function createSheetsService({ settings = defaultConfig, auth, now = () => new Date() } = {}) {
@@ -178,12 +180,20 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
     return tables.audit.records.find(row => trim(row.request_id) === trim(requestId));
   }
 
-  async function writeBatch(operations) {
+  async function writeBatch(operations, guards = []) {
     if (!Array.isArray(operations) || !operations.length) throw appError(400, 'EMPTY_WRITE');
     const tables = await readTables({ force: true });
-    const data = operations.map(({ table: key, rowNumber, record }) => {
+    function assertRow(table, rowNumber, expected) {
+      const current = table.records.find(row => row.rowNumber === rowNumber);
+      if (expected === null ? current : !current || Object.keys(expected).some(field => current[field] !== expected[field])) {
+        throw appError(409, 'DATA_CONFLICT');
+      }
+    }
+    for (const { table, row } of guards) assertRow(tables[table], row.rowNumber, row);
+    const data = operations.map(({ table: key, rowNumber, record, expected }) => {
       const table = tables[key];
       if (!table || !Number.isSafeInteger(rowNumber) || rowNumber < 2) throw appError(400, 'INVALID_WRITE');
+      if (expected !== undefined) assertRow(table, rowNumber, expected);
       return {
         range: `'${table.definition.title.replaceAll("'", "''")}'!A${rowNumber}:${columnName(table.headers.length)}${rowNumber}`,
         majorDimension: 'ROWS',
@@ -192,8 +202,10 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
           if (!header || !Object.hasOwn(record, header)) return null;
           const value = record[header] ?? '';
           const title = table.definition.title;
-          const dateOnly = title === 'Periode' && ['tanggal_mulai', 'tanggal_selesai'].includes(header);
-          const dateTime = (['Periode', 'Sekolah'].includes(title) && ['created_at', 'updated_at'].includes(header))
+          const dateOnly = (key === 'periods' && ['tanggal_mulai', 'tanggal_selesai'].includes(header))
+            || (key === 'visits' && ['tanggal', 'tanggal_followup'].includes(header))
+            || (key === 'presentations' && ['fix_jadwal', 'tanggal_realisasi'].includes(header));
+          const dateTime = (['periods', 'schools', 'visits', 'presentations'].includes(key) && ['created_at', 'updated_at'].includes(header))
             || (title === 'Log Aktivitas' && header === 'timestamp');
           return dateOnly || dateTime ? spreadsheetSerial(value, settings.timezone, dateOnly) : value;
         })],

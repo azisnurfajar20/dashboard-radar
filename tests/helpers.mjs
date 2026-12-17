@@ -1,9 +1,10 @@
 import { TABLES } from '../server/sheets.mjs';
 
-export function createSheetFixture({ periods, schools, segments } = {}) {
+export function createSheetFixture({ periods, schools, segments, visits, presentations } = {}) {
   const tables = Object.fromEntries(Object.entries(TABLES).map(([key, definition]) => [key, {
     definition,
-    headers: key === 'schools' ? [...definition.required.slice(0, 3), 'TIER', ...definition.required.slice(3)] : [...definition.required],
+    headers: key === 'schools' ? [...definition.required.slice(0, 3), 'TIER', ...definition.required.slice(3)]
+      : [...definition.required, ...(definition.optional || [])],
     records: [],
   }]));
   const insert = (key, rows = []) => {
@@ -12,6 +13,8 @@ export function createSheetFixture({ periods, schools, segments } = {}) {
   insert('periods', periods);
   insert('schools', schools);
   insert('segments', segments);
+  insert('visits', visits);
+  insert('presentations', presentations);
   const writes = [];
   const sheets = {
     async readTables() { return tables; },
@@ -23,7 +26,7 @@ export function createSheetFixture({ periods, schools, segments } = {}) {
         const index = table.records.findIndex(row => row.rowNumber === operation.rowNumber);
         const record = { rowNumber: operation.rowNumber, ...operation.record };
         if (index < 0) table.records.push(record);
-        else table.records[index] = record;
+        else table.records[index] = { ...table.records[index], ...record };
       }
     },
   };

@@ -75,9 +75,9 @@ function WorkspaceShell() {
     { title: 'Dashboard', items: [{ label: 'Ringkasan', to: '/', icon: LayoutDashboard }] },
     { title: 'Marketing Sekolah', items: [
       { label: 'Database Sekolah', to: '/schools', icon: School },
-      { label: 'Rute Sowan', soon: true, icon: Activity },
-      { label: 'Pengajuan Presentasi', soon: true, icon: ArrowUpRight },
-      { label: 'Kalender Marketing', soon: true, icon: CalendarDays },
+      { label: 'Rute Sowan', to: '/visits', icon: Activity },
+      { label: 'Pengajuan Presentasi', to: '/presentations', icon: ArrowUpRight },
+      { label: 'Kalender Marketing', to: '/calendar', icon: CalendarDays },
     ] },
     { title: 'Administrasi', items: [
       { label: 'Periode', to: '/periods', icon: CalendarDays },
@@ -98,9 +98,7 @@ function WorkspaceShell() {
           <p className="nav-section-title">{section.title}</p>
           {section.items.map(item => {
             const Icon = item.icon;
-            return item.soon
-              ? <div className="nav-item nav-disabled" key={item.label} aria-disabled="true"><Icon size={18} /><span>{item.label}</span><span className="coming-soon">Segera</span></div>
-              : <NavLink end={item.to === '/'} to={item.to} className={({ isActive }) => `nav-item${isActive ? ' nav-active' : ''}`} key={item.label} onClick={() => setMenuOpen(false)}><Icon size={18} /><span>{item.label}</span></NavLink>;
+            return <NavLink end={item.to === '/'} to={item.to} className={({ isActive }) => `nav-item${isActive ? ' nav-active' : ''}`} key={item.label} onClick={() => setMenuOpen(false)}><Icon size={18} /><span>{item.label}</span></NavLink>;
           })}
         </section>)}
       </div>
@@ -146,6 +144,9 @@ function WorkspaceShell() {
 function pageTitle(path) {
   if (path === '/') return 'Ringkasan';
   if (path.startsWith('/schools')) return 'Database Sekolah';
+  if (path.startsWith('/visits')) return 'Rute Sowan';
+  if (path.startsWith('/presentations')) return 'Pengajuan Presentasi';
+  if (path.startsWith('/calendar')) return 'Kalender Marketing';
   if (path.startsWith('/periods')) return 'Periode';
   if (path.startsWith('/logs')) return 'Log Aktivitas';
   return 'Workspace';

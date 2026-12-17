@@ -2,7 +2,7 @@
 
 **Reporting, Activity, Documentation, Analytics & Results**
 
-RADAR is a multi-period marketing workspace. It uses Google Sheets for operational records and Supabase Auth for sign-in and user identity. The current implementation covers the dashboard, periods, the school master, period-specific school tiers, and the activity log.
+RADAR is a multi-period marketing workspace. It uses Google Sheets for operational records and Supabase Auth for sign-in and user identity. The workspace includes the dashboard, periods, schools and their period-specific tiers, Rute Sowan, Pengajuan Presentasi, Kalender Marketing, and Log Aktivitas.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ The frontend is available at `http://127.0.0.1:5173`; its API runs on `http://12
 - The service account must have Editor access to the RADAR spreadsheet to use the write endpoints.
 - The server verifies each operational request with Supabase and matches the authenticated user ID to `RADAR_OWNER_USER_ID`. The owner can manage schools and periods. The `Pengguna` worksheet can stay empty.
 - School tiers are read from `Segmentasi Sekolah` for the selected `id_periode`; the legacy `TIER` value in `Sekolah` is not authoritative.
-- School and period changes are logged in `Log Aktivitas`. Period locks are checked in the backend.
+- School, period, visit, and presentation changes are logged in `Log Aktivitas`. Period locks are checked in the backend.
 - Google Sheets does not enforce unique IDs or transactional constraints. RADAR rechecks IDs and references before writing and records an idempotency key in the audit log. Strict multi-instance concurrency requires a transactional database.
 
 ## Commands
