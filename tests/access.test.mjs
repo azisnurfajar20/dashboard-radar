@@ -78,3 +78,27 @@ test('only the owner can read data and make audited changes through the API', as
   assert.equal((await request('/api/periods', 'owner-session', newPeriod)).status, 201);
   assert.deepEqual(fixture.tables.audit.records.map(row => row.id_pengguna), [ownerId, ownerId]);
 });
+
+test('Vercel auth rate limiting keys by the platform client IP without proxy validation warnings', async t => {
+  const errorLog = t.mock.method(console, 'error', () => {});
+  const access = { async principalFromToken() { return identity; } };
+  const server = createApp({ settings: readConfig({ VERCEL: '1' }), access }).listen(0, '127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/auth/me';
+  const request = (clientIp, forwarded = 'for=198.51.100.2') => fetch(url, {
+    headers: { Authorization: 'Bearer owner-session', 'X-Forwarded-For': clientIp, Forwarded: forwarded },
+  });
+  for (let count = 0; count < 30; count++) {
+    const response = await request('2001:db8:1234::1');
+    assert.equal(response.status, 200);
+    await response.json();
+  }
+  const sameSubnet = await request('2001:db8:1234::2', 'for=198.51.100.3');
+  assert.equal(sameSubnet.status, 429);
+  await sameSubnet.text();
+  const otherClient = await request('203.0.113.15');
+  assert.equal(otherClient.status, 200);
+  await otherClient.json();
+  assert.equal(errorLog.mock.callCount(), 0);
+});

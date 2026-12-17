@@ -1,7 +1,8 @@
 import express from 'express';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { config } from './config.mjs';
 import { createSheetsService } from './sheets.mjs';
 import { createAccessService } from './access.mjs';
@@ -58,12 +59,20 @@ const publicMessages = {
 
 const accessError = (status, code) => Object.assign(new Error(code), { status, code });
 
-export function createApp({ sheets = createSheetsService(), access, domain } = {}) {
+export function createApp({ settings = config, sheets = createSheetsService({ settings }), access, domain } = {}) {
   const api = express();
-  const dataAccess = access || createAccessService();
+  const dataAccess = access || createAccessService({ settings });
   const operations = domain || createDomain({ sheets });
-  const authLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
-  const writeLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
+  const rateLimitOptions = { windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false };
+  if (settings.serverless) {
+    // Vercel overwrites this header with the client IP before invoking the function.
+    rateLimitOptions.keyGenerator = req => {
+      const forwardedIp = req.get('x-forwarded-for')?.trim() || '';
+      return ipKeyGenerator(isIP(forwardedIp) ? forwardedIp : req.ip);
+    };
+  }
+  const authLimiter = rateLimit(rateLimitOptions);
+  const writeLimiter = rateLimit(rateLimitOptions);
 
   api.disable('x-powered-by');
   api.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
@@ -75,11 +84,11 @@ export function createApp({ sheets = createSheetsService(), access, domain } = {
     let source;
     try { source = new URL(origin); } catch { return res.status(403).json({ error: 'Permintaan harus berasal dari dashboard yang sama.' }); }
     const localOrigins = new Set([
-      `http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:${config.port}`,
-      `http://localhost:${config.port}`, config.appOrigin,
+      `http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:${settings.port}`,
+      `http://localhost:${settings.port}`, settings.appOrigin,
     ].filter(Boolean));
     const sameDeployedHost = source.host === req.get('host') && source.protocol === (req.get('x-forwarded-proto') || req.protocol) + ':';
-    if (!localOrigins.has(source.origin) && !(config.serverless && sameDeployedHost)) {
+    if (!localOrigins.has(source.origin) && !(settings.serverless && sameDeployedHost)) {
       return res.status(403).json({ error: 'Permintaan harus berasal dari dashboard yang sama.' });
     }
     if (req.get('Sec-Fetch-Site') === 'cross-site') return res.status(403).json({ error: 'Permintaan lintas situs ditolak.' });
@@ -89,9 +98,9 @@ export function createApp({ sheets = createSheetsService(), access, domain } = {
 
   api.get('/api/health', async (_req, res) => res.json({
     ok: true,
-    app: config.appName,
-    timezone: config.timezone,
-    authConfigured: Boolean(config.supabaseUrl && config.supabaseAnonKey && config.ownerUserId),
+    app: settings.appName,
+    timezone: settings.timezone,
+    authConfigured: Boolean(settings.supabaseUrl && settings.supabaseAnonKey && settings.ownerUserId),
     sheetsConfigured: sheets.isConfigured ? await sheets.isConfigured() : false,
   }));
 
@@ -147,8 +156,8 @@ export function createApp({ sheets = createSheetsService(), access, domain } = {
   });
   api.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
 
-  if (!config.serverless) {
-    const dist = path.join(config.projectRoot, 'dist');
+  if (!settings.serverless) {
+    const dist = path.join(settings.projectRoot, 'dist');
     api.use(express.static(dist, { index: false, dotfiles: 'deny' }));
     api.get('/{*path}', (_req, res, next) => res.sendFile(path.join(dist, 'index.html'), error => error && next(error)));
   }
