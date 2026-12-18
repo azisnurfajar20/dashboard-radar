@@ -100,6 +100,26 @@ try {
   const visitQuery = new URL((await visitResponse).url()).searchParams;
   assert.equal(visitQuery.get('from'), '2026-12-01');
   assert.equal(visitQuery.get('to'), '2026-12-31');
+  await page.goto(base + '/calendar', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Pilih periode').selectOption('prd_calendar');
+  await page.getByLabel('Pilih bulan').fill('2026-12');
+  const day = date => page.locator(`button[data-date="2026-12-${date}"]`);
+  await day('18').locator('.marketing-marker--tentative').waitFor();
+  assert.equal(await day('16').locator('.marketing-marker').count(), 0);
+  assert.equal(await day('17').locator('.marketing-marker--visits').count(), 1);
+  assert.match(await day('18').getAttribute('aria-label'), /2 Sowan, 1 Presentasi, 1 Tentatif/);
+  assert.match(await day('19').getAttribute('aria-label'), /1 Tentatif/);
+  assert.match(await day('21').getAttribute('aria-label'), /12 Sowan/);
+  await day('18').click();
+  assert.equal(await day('18').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.marketing-agenda-item').count(), 4);
+  await page.locator('.marketing-agenda-item').first().click();
+  await dialog().waitFor();
+  await dialog().getByRole('button', { name: 'Tutup' }).first().click();
+  await day('16').click();
+  await page.getByText('Belum ada jadwal').waitFor();
+  await page.getByRole('button', { name: 'Semua tanggal' }).click();
+  await page.locator('.marketing-calendar-legend').getByText('Tentatif').waitFor();
   await page.goto(base + '/candidates', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Calon Uji', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Tambah calon siswa' }).click();
@@ -156,7 +176,17 @@ try {
   await mobile.getByText('Halaman 1 dari 2 · 23 data').waitFor();
   await mobile.locator('.presentation-badge').first().waitFor();
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
-  console.log('Browser fixture passed: presentation region filtering, reset, pagination, mobile layout and admission flows.');
+  await mobile.goto(base + '/calendar', { waitUntil: 'domcontentloaded' });
+  await mobile.getByLabel('Pilih periode').selectOption('prd_calendar');
+  await mobile.getByLabel('Pilih bulan').fill('2026-12');
+  const mobileDay = mobile.locator('button[data-date="2026-12-18"]');
+  await mobileDay.locator('.marketing-marker--tentative').waitFor();
+  assert.equal(await mobileDay.locator('.marketing-marker').count(), 3);
+  assert.equal(await mobileDay.locator('.marketing-marker-compact').first().isVisible(), true);
+  await mobileDay.click();
+  assert.equal(await mobile.locator('.marketing-agenda-item').count(), 4);
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  console.log('Browser fixture passed: calendar markers and agenda on desktop and mobile, presentation filters and admission flows.');
 } catch (error) {
   console.error('Browser fixture diagnostic:', JSON.stringify({ url: page?.url(), errors,
     text: (await page?.locator('body').innerText().catch(() => '') || '').slice(0, 1800), server: output.slice(-1000) }));

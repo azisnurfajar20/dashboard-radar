@@ -5,7 +5,8 @@ import { createSheetFixture, period, school, user } from '../tests/helpers.mjs';
 import { requestStatuses, presentationSystems, presentationStatuses } from '../src/marketing-fields.js';
 
 const fixture = createSheetFixture({
-  periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' })],
+  periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' }),
+    period({ id_periode: 'prd_calendar', nama_periode: 'Kalender Uji', status: 'Ditutup', dikunci: 'Ya' })],
   schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' })],
   presentations: [
     ...Array.from({ length: 23 }, (_, index) => ({ id_presentasi: `prs_p_${index}`, id_periode: 'prd_2026', id_sekolah: 'sch_2',
@@ -15,6 +16,15 @@ const fixture = createSheetFixture({
     { id_presentasi: 'prs_c', id_periode: 'prd_2026', id_sekolah: 'sch_1', pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' },
     { id_presentasi: 'prs_legacy', id_periode: 'prd_2026', nama_sekolah_sumber: 'A Sekolah Lama', pengajuan_jadwal: '2026-12-18',
       status_pengajuan: 'Arsip Lama', sistem_presentasi: 'Sistem Lama', status_presentasi: '' },
+    { id_presentasi: 'prs_calendar_final', id_periode: 'prd_calendar', id_sekolah: 'sch_1',
+      pengajuan_jadwal: '2026-12-16', fix_jadwal: '2026-12-18', status_presentasi: 'Scheduled' },
+    { id_presentasi: 'prs_calendar_tentative', id_periode: 'prd_calendar', id_sekolah: 'sch_2', pengajuan_jadwal: '2026-12-18' },
+    { id_presentasi: 'prs_calendar_other', id_periode: 'prd_calendar', id_sekolah: 'sch_2', pengajuan_jadwal: '2026-12-19' },
+  ],
+  visits: [
+    ...['2026-12-17', '2026-12-18', '2026-12-18', ...Array(12).fill('2026-12-21')]
+      .map((tanggal, index) => ({ id_sowan: `sow_calendar_${index}`, id_periode: 'prd_calendar',
+        id_sekolah: 'sch_1', tanggal, status_kunjungan: 'Planned' })),
   ],
   candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
     no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],

@@ -300,34 +300,57 @@ h1, h2, h3, p { margin-top: 0; }
 .marketing-calendar-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 18px; }
 .marketing-month { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .marketing-month h2 { margin: 0; color: #26415d; font-size: 16px; font-weight: 700; }
+.marketing-calendar-days { container-type: inline-size; }
 .marketing-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .marketing-day-label { padding: 3px 0; text-align: center; font-size: 11px; color: #526b84; font-weight: 600; }
 .marketing-day, .marketing-day-empty {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  min-height: 64px;
+  gap: 4px;
+  min-height: 94px;
+  min-width: 0;
   padding: 6px;
   border: 1px solid #e4edf4;
-  border-radius: 6px;
+  border-radius: 9px;
   background: #fff;
   color: #26415d;
   font-size: 12px;
 }
 .marketing-day { cursor: pointer; }
-.marketing-day-empty { background: #f6f8fb; }
-.marketing-day:hover, .marketing-day[aria-pressed="true"] { background: #e5f1fb; border-color: #7297bb; }
-.marketing-day[aria-current="date"] > span { color: var(--radar-blue); font-weight: 800; }
-.marketing-day small { color: #215d8d; font-size: 10px; }
+.marketing-day-empty { background: #f3f6f9; border-color: transparent; }
+.marketing-day-has-events { background: #f5f9fd; border-color: #cbdff1; }
+.marketing-day:hover { border-color: #7297bb; }
+.marketing-day[aria-pressed="true"] { background: #e5f1fb; border-color: var(--radar-blue); box-shadow: inset 0 0 0 1px var(--radar-blue); }
+.marketing-day:focus-visible { outline: 2px solid var(--radar-blue); outline-offset: 2px; }
+.marketing-day-number { display: inline-grid; place-items: center; min-width: 21px; min-height: 21px; font-weight: 600; }
+.marketing-day[aria-current="date"] .marketing-day-number { border-radius: 50%; background: var(--radar-blue); color: #fff; font-weight: 700; }
+.marketing-day-markers { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 100%; }
+.marketing-marker { display: inline-flex; align-items: center; justify-content: center; gap: 3px; max-width: 100%; padding: 2px 5px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.marketing-marker svg { flex: none; }
+.marketing-marker--visits { background: #dbeafe; color: #1e40af; }
+.marketing-marker--presentations { background: #f3e8ff; color: #6b21a8; }
+.marketing-marker--tentative, .marketing-agenda-tentative { background: #fef3c7; color: #854d0e; }
+.marketing-agenda-tentative { margin-left: auto; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.marketing-marker-full { display: none; }
+.marketing-calendar-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 14px; color: #526b84; font-size: 11px; font-weight: 600; }
+.marketing-legend-item { display: inline-flex; }
+.marketing-calendar-legend .marketing-marker { padding: 4px 8px; }
+@container (min-width: 600px) {
+  .marketing-day-markers .marketing-marker-full { display: inline; }
+  .marketing-day-markers .marketing-marker-compact { display: none; }
+}
 .marketing-agenda-item { width: 100%; border: 0; border-radius: 6px; text-align: left; background: transparent; cursor: pointer; }
 .marketing-agenda-item:hover { background: #eef5fc; }
 .marketing-agenda-item > .period-pill { margin-left: auto; }
 .marketing-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 1060px) { .marketing-calendar-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) {
-  .marketing-day, .marketing-day-empty { min-height: 48px; padding: 4px; }
-  .marketing-day-count { display: none; }
+  .marketing-day, .marketing-day-empty { min-height: 76px; padding: 3px; gap: 2px; border-radius: 6px; }
+  .marketing-day-number { min-width: 18px; min-height: 18px; }
+  .marketing-day-markers { gap: 2px; }
+  .marketing-day-markers .marketing-marker { gap: 1px; padding: 1px 2px; font-size: 9px; }
+  .marketing-day-markers .marketing-marker svg { width: 10px; height: 10px; }
 }
 .admission-dialog { width: min(calc(100% - 24px), 760px); max-height: min(90vh, 900px); overflow: auto; }
 .admission-table td { white-space: normal; }

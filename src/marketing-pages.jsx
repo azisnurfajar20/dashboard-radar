@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Edit3, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock3, Edit3, MapPin, Plus, Presentation, X } from 'lucide-react';
 import { apiRequest, formatDate, requestId } from './api';
 import { useAuth } from './auth';
 import { useWorkspace } from './layout';
 import { EmptyPanel, ErrorPanel, PageHeading, TierBadge } from './pages';
 import { calendarDate, isDateKey, monthCells, shiftMonth, todayInJakarta } from './marketing-dates';
 import { presentationBadgeTone, presentationStatuses, presentationSystems, requestStatuses, visitStatuses } from './marketing-fields';
+import { calendarDayMarkers, calendarMarkerTypes } from './marketing-calendar';
 
 const pages = {
   visits: {
@@ -301,6 +302,18 @@ export function MarketingListPage({ type }) {
 }
 
 const dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const markerIcons = { visits: MapPin, presentations: Presentation, tentative: Clock3 };
+
+function CalendarMarker({ marker, legend = false }) {
+  const Icon = markerIcons[marker.key];
+  return <span className={`marketing-marker marketing-marker--${marker.key}`} aria-hidden={legend ? undefined : true}>
+    <Icon size={13} strokeWidth={2.3} aria-hidden="true" />
+    {legend ? <span>{marker.label}</span> : <>
+      <span className="marketing-marker-full">{marker.count > 99 ? '99+' : marker.count} {marker.label}</span>
+      <span className="marketing-marker-compact">{marker.count > 99 ? '99+' : marker.count}</span>
+    </>}
+  </span>;
+}
 
 function Calendar({ period }) {
   const today = todayInJakarta();
@@ -313,8 +326,7 @@ function Calendar({ period }) {
   const [detail, setDetail] = useState(null);
   const agenda = useMarketingResource('/api/calendar?' + new URLSearchParams({ periodId: period.id, month }));
   const events = agenda.data?.events || [];
-  const counts = new Map();
-  for (const event of events) counts.set(event.date, (counts.get(event.date) || 0) + 1);
+  const markers = calendarDayMarkers(events);
   const visible = selected ? events.filter(event => event.date === selected) : events;
   const monthLabel = formatDate(month + '-01', { month: 'long', year: 'numeric' });
 
@@ -336,14 +348,24 @@ function Calendar({ period }) {
             <button className="icon-button" aria-label="Bulan berikutnya" onClick={() => move(shiftMonth(month, 1))}><ChevronRight size={18} /></button>
           </div>
         </div>
+        <div className="marketing-calendar-days">
         <div className="marketing-month-grid">
           {dayLabels.map(label => <span className="marketing-day-label" key={label}>{label}</span>)}
-          {monthCells(month).map((day, index) => day ? <button type="button" key={day} className="marketing-day"
-            aria-label={`${formatDate(day)}, ${counts.get(day) || 0} kegiatan`}
+          {monthCells(month).map((day, index) => day ? <button type="button" key={day}
+            className={'marketing-day' + (markers.has(day) ? ' marketing-day-has-events' : '')} data-date={day}
+            aria-label={`${formatDate(day)}, ${(markers.get(day) || []).map(marker => `${marker.count} ${marker.label}`).join(', ') || '0 kegiatan'}`}
             aria-pressed={selected === day} aria-current={today === day ? 'date' : undefined} onClick={() => setSelected(day)}>
-            <span>{Number(day.slice(-2))}</span>
-            {counts.has(day) && <small>{counts.get(day)}<span className="marketing-day-count"> kegiatan</span></small>}
+            <span className="marketing-day-number">{Number(day.slice(-2))}</span>
+            {markers.has(day) && <span className="marketing-day-markers">
+              {markers.get(day).map(marker => <CalendarMarker key={marker.key} marker={marker} />)}
+            </span>}
           </button> : <span aria-hidden="true" className="marketing-day-empty" key={`empty-${index}`} />)}
+        </div>
+        </div>
+        <div className="marketing-calendar-legend" aria-label="Legenda kegiatan">
+          <span>Legenda</span>{calendarMarkerTypes.map(marker => <span key={marker.key} className="marketing-legend-item">
+            <CalendarMarker marker={marker} legend />
+          </span>)}
         </div>
       </section>
       <section className="surface-card agenda-panel" aria-label="Daftar agenda">
@@ -363,7 +385,7 @@ function Calendar({ period }) {
               <strong>{event.title || event.kind}</strong>
               <span>{[event.kind, event.status].filter(Boolean).join(' · ')}</span>
             </div>
-            {event.tentative && <span className="period-pill">Tentatif</span>}
+            {event.tentative && <span className="marketing-agenda-tentative">Tentatif</span>}
           </button>)}</div>}
       </section>
     </div>
