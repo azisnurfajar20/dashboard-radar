@@ -22,6 +22,19 @@ export const TABLES = Object.freeze({
     optional: ['tier_sumber', 'tanggal_asli', 'tanggal_followup', 'keterangan', 'created_at', 'updated_at'],
     aliases: { 'ASAL SEKOLAH': 'nama_sekolah_sumber', TIER: 'tier_sumber' },
   },
+  candidates: {
+    title: 'Casis', id: 'id_casis', required: ['id_casis', 'id_sekolah', 'id_presentasi', 'id_periode', 'nama', 'no_handphone', 'gelombang', 'status', 'keterangan', 'tanggal_masuk', 'tanggal_followup'],
+    optional: ['created_at', 'updated_at'],
+  },
+  followups: {
+    title: 'Followup', id: 'id_followup', required: ['id_followup', 'tipe_referensi', 'id_sekolah', 'id_casis', 'tanggal', 'kanal', 'hasil', 'tindak_lanjut', 'tanggal_followup', 'status', 'pic', 'id_periode'], optional: ['updated_at'],
+  },
+  students: {
+    title: 'Siswa', id: 'id_siswa', required: ['id_siswa', 'id_casis', 'id_sekolah', 'id_periode', 'nama', 'gelombang', 'status_registrasi', 'tanggal_registrasi', 'biaya_pelatihan', 'biaya_kost', 'total_tagihan', 'total_dibayar', 'sisa_tagihan', 'status_pembayaran'], optional: ['created_at', 'updated_at'],
+  },
+  payments: {
+    title: 'Pembayaran', id: 'id_pembayaran', required: ['id_pembayaran', 'id_siswa', 'tanggal', 'jenis_pembayaran', 'tahap', 'nominal', 'bukti_pembayaran', 'keterangan', 'id_periode'], optional: ['created_at', 'updated_at'],
+  },
   audit: { title: 'Log Aktivitas', id: 'id_log', required: ['id_log', 'timestamp', 'id_pengguna', 'id_periode', 'aksi', 'entitas', 'id_referensi', 'ringkasan_perubahan', 'request_id'] },
 });
 
@@ -180,7 +193,41 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
     return tables.audit.records.find(row => trim(row.request_id) === trim(requestId));
   }
 
-  async function writeBatch(operations, guards = []) {
+  function columnName(oneBased) {
+    let n = oneBased, out = '';
+    while (n) {
+      const remainder = (n - 1) % 26;
+      out = String.fromCharCode(65 + remainder) + out;
+      n = Math.floor((n - 1) / 26);
+    }
+    return out;
+  }
+
+  // Locate a real formula in each calculated column. Blank rows may already have formulas.
+  async function studentFormulaCopies(rowNumber) {
+    const table = (await readTables({ force: true })).students;
+    const fields = ['total_tagihan', 'total_dibayar', 'sisa_tagihan', 'status_pembayaran'];
+    const columns = fields.map(field => table.headers.indexOf(field));
+    if (columns.some(column => column < 0)) throw appError(503, 'STUDENT_FORMULA_UNAVAILABLE');
+    const url = new URL(`${apiBase}${settings.spreadsheetId}/values:batchGet`);
+    for (const column of columns) {
+      const letter = columnName(column + 1);
+      url.searchParams.append('ranges', `'${table.definition.title}'!${letter}2:${letter}`);
+    }
+    url.searchParams.set('valueRenderOption', 'FORMULA');
+    const result = await request(url.href);
+    return columns.flatMap((column, index) => {
+      const values = (result.valueRanges?.[index]?.values || []).map(row => row[0] ?? '');
+      const target = values[rowNumber - 2] ?? '';
+      if (typeof target === 'string' && target.startsWith('=')) return [];
+      if (target !== '') throw appError(409, 'STUDENT_FORMULA_CONFLICT');
+      const source = values.findIndex(value => typeof value === 'string' && value.startsWith('='));
+      if (source < 0) throw appError(503, 'STUDENT_FORMULA_UNAVAILABLE');
+      return [{ table: 'students', column, sourceRow: source + 2, targetRow: rowNumber }];
+    });
+  }
+
+  async function writeBatch(operations, guards = [], { formulaCopies = [] } = {}) {
     if (!Array.isArray(operations) || !operations.length) throw appError(400, 'EMPTY_WRITE');
     const tables = await readTables({ force: true });
     function assertRow(table, rowNumber, expected) {
@@ -204,8 +251,12 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
           const title = table.definition.title;
           const dateOnly = (key === 'periods' && ['tanggal_mulai', 'tanggal_selesai'].includes(header))
             || (key === 'visits' && ['tanggal', 'tanggal_followup'].includes(header))
-            || (key === 'presentations' && ['fix_jadwal', 'tanggal_realisasi'].includes(header));
-          const dateTime = (['periods', 'schools', 'visits', 'presentations'].includes(key) && ['created_at', 'updated_at'].includes(header))
+            || (key === 'presentations' && ['fix_jadwal', 'tanggal_realisasi'].includes(header))
+            || (key === 'candidates' && ['tanggal_masuk', 'tanggal_followup'].includes(header))
+            || (key === 'followups' && ['tanggal', 'tanggal_followup'].includes(header))
+            || (key === 'students' && header === 'tanggal_registrasi')
+            || (key === 'payments' && header === 'tanggal');
+          const dateTime = (['periods', 'schools', 'visits', 'presentations', 'candidates', 'followups', 'students', 'payments'].includes(key) && ['created_at', 'updated_at'].includes(header))
             || (title === 'Log Aktivitas' && header === 'timestamp');
           return dateOnly || dateTime ? spreadsheetSerial(value, settings.timezone, dateOnly) : value;
         })],
@@ -213,23 +264,40 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
     });
     const url = `${apiBase}${settings.spreadsheetId}/values:batchUpdate`;
     try {
-      const result = await request(url, 'POST', { valueInputOption: 'RAW', data }, false);
+      let result;
+      if (formulaCopies.length) {
+        // Copy formulas and write the student and audit row in the same Sheets batch.
+        const metadataUrl = new URL(`${apiBase}${settings.spreadsheetId}`);
+        metadataUrl.searchParams.set('fields', 'sheets(properties(sheetId,title))');
+        const metadata = await request(metadataUrl.href);
+        const ids = new Map((metadata.sheets || []).map(sheet => [sheet.properties.title, sheet.properties.sheetId]));
+        const requests = [];
+        for (let index = 0; index < operations.length; index++) {
+          const operation = operations[index];
+          const sheetId = ids.get(tables[operation.table].definition.title);
+          if (sheetId === undefined) throw appError(503, 'SHEET_SCHEMA_INVALID');
+          data[index].values[0].forEach((value, column) => {
+            if (value === null) return;
+            const userEnteredValue = typeof value === 'number' ? { numberValue: value }
+              : typeof value === 'boolean' ? { boolValue: value } : { stringValue: String(value) };
+            requests.push({ updateCells: { start: { sheetId, rowIndex: operation.rowNumber - 1, columnIndex: column },
+              rows: [{ values: [{ userEnteredValue }] }], fields: 'userEnteredValue' } });
+          });
+        }
+        for (const copy of formulaCopies) {
+          const sheetId = ids.get(tables[copy.table].definition.title);
+          if (sheetId === undefined) throw appError(503, 'SHEET_SCHEMA_INVALID');
+          const range = row => ({ sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: copy.column, endColumnIndex: copy.column + 1 });
+          requests.push({ copyPaste: { source: range(copy.sourceRow), destination: range(copy.targetRow), pasteType: 'PASTE_FORMULA' } });
+        }
+        result = await request(`${apiBase}${settings.spreadsheetId}:batchUpdate`, 'POST', { requests }, false);
+      } else result = await request(url, 'POST', { valueInputOption: 'RAW', data }, false);
       cache = undefined;
       return result;
     } catch (error) {
       cache = undefined;
       throw error;
     }
-  }
-
-  function columnName(oneBased) {
-    let n = oneBased, out = '';
-    while (n) {
-      const remainder = (n - 1) % 26;
-      out = String.fromCharCode(65 + remainder) + out;
-      n = Math.floor((n - 1) / 26);
-    }
-    return out;
   }
 
   function status() {
@@ -241,5 +309,5 @@ export function createSheetsService({ settings = defaultConfig, auth, now = () =
     catch { return false; }
   }
 
-  return { readTables, writeBatch, getRequest, status, isConfigured, invalidate: () => { cache = undefined; } };
+  return { readTables, writeBatch, studentFormulaCopies, getRequest, status, isConfigured, invalidate: () => { cache = undefined; } };
 }

@@ -9,7 +9,7 @@ export const supabase = supabaseConfigured ? createClient(supabaseUrl, supabaseK
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 }) : null;
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);

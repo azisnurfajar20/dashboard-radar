@@ -5,7 +5,7 @@ import {
   ClipboardList, Copy, Edit3, ExternalLink, FileText, Filter, MapPin, Plus, RefreshCw,
   School, Search, ShieldAlert, Users, X,
 } from 'lucide-react';
-import { apiRequest, downloadCsv, formatDate, requestId } from './api';
+import { apiRequest, downloadCsv, formatCurrency, formatDate, requestId } from './api';
 import { useAuth } from './auth';
 import { useWorkspace } from './layout';
 
@@ -52,6 +52,25 @@ export function DashboardPage() {
     <PageHeading eyebrow="DASHBOARD" title="Ringkasan" description={`Pantau aktivitas marketing untuk periode ${bootstrap.currentPeriod.name}.`} />
     {error && <div className="inline-warning">{error}</div>}
     <section className="metric-grid">{cards.map(card => <MetricCard key={card.label} {...card} />)}</section>
+    {summary.admissions && <section className="surface-card activity-panel admissions-summary">
+      <div className="section-heading"><div><h2>Ringkasan penerimaan</h2><p>Data penerimaan periode terpilih.</p></div>
+        <Link className="text-link" to="/candidates">Calon siswa <ArrowUpRight size={15} /></Link></div>
+      <div className="metric-grid">
+        {[
+          ['Calon siswa', summary.admissions.candidates, School],
+          ['Perlu follow-up', summary.admissions.followupsDue, Activity],
+          ['Siswa terdaftar', summary.admissions.students, Users],
+          ['Total pembayaran', summary.admissions.payments === null ? '—' : formatCurrency(summary.admissions.payments), Check],
+          ['Sisa tagihan', summary.admissions.balance === null ? '—' : formatCurrency(summary.admissions.balance), FileText],
+        ].map(([label, value, icon]) => <MetricCard key={label} label={label} value={value} icon={icon} />)}
+      </div>
+      {summary.admissions.agenda?.length > 0 && <div className="admissions-agenda">
+        <h3>Agenda follow-up mendatang</h3>
+        {summary.admissions.agenda.map(item => <Link className="agenda-item" key={item.kind + item.id} to={item.kind === 'Casis' ? '/candidates' : '/followups'}>
+          <span className="agenda-copy"><strong>{item.title}</strong><small>{item.kind}</small></span><time>{formatDate(item.date)}</time>
+        </Link>)}
+      </div>}
+    </section>}
     <div className="dashboard-lower-grid">
       <section className="surface-card tier-summary">
         <div className="section-heading"><div><h2>Segmentasi sekolah</h2><p>Tier berasal dari worksheet Segmentasi Sekolah.</p></div><span className="period-pill">{bootstrap.currentPeriod.name}</span></div>

@@ -55,6 +55,14 @@ const publicMessages = {
   INVALID_PERIOD_ACTION: 'Tindakan periode tidak dikenal.',
   EMPTY_WRITE: 'Tidak ada perubahan untuk disimpan.',
   INVALID_WRITE: 'Perubahan tidak dapat disimpan.',
+  INVALID_ADMISSION_REFERENCE: 'Referensi tidak ditemukan atau tidak sesuai dengan periode dan jenis data.',
+  ADMISSION_NAME_REQUIRED: 'Nama wajib diisi.',
+  ADMISSION_DATE_REQUIRED: 'Tanggal dan data wajib kegiatan perlu diisi.',
+  INVALID_AMOUNT: 'Nominal Rupiah tidak valid.',
+  DUPLICATE_CANDIDATE: 'Calon siswa dengan nama dan nomor yang sama sudah tercatat pada periode ini.',
+  DUPLICATE_REGISTRATION: 'Calon siswa ini sudah terdaftar pada periode tersebut.',
+  STUDENT_FORMULA_UNAVAILABLE: 'Rumus Siswa belum tersedia sebagai acuan. Periksa worksheet sebelum menambah siswa.',
+  STUDENT_FORMULA_CONFLICT: 'Kolom rumus pada baris baru sudah berisi data. Periksa worksheet terlebih dahulu.',
 };
 
 const accessError = (status, code) => Object.assign(new Error(code), { status, code });
@@ -148,6 +156,16 @@ export function createApp({ settings = config, sheets = createSheetsService({ se
     });
     api.patch(route + '/:id', writeLimiter, async (req, res) => {
       res.json(await operations.saveMarketing(type, req.user, req.body, req.get('Idempotency-Key'), req.params.id));
+    });
+  }
+  for (const type of ['candidates', 'followups', 'students', 'payments']) {
+    const route = '/api/' + type;
+    api.get(route, async (req, res) => res.json(await operations.listAdmissions(type, req.query)));
+    api.post(route, writeLimiter, async (req, res) => {
+      res.status(201).json(await operations.saveAdmission(type, req.user, req.body, req.get('Idempotency-Key')));
+    });
+    api.patch(route + '/:id', writeLimiter, async (req, res) => {
+      res.json(await operations.saveAdmission(type, req.user, req.body, req.get('Idempotency-Key'), req.params.id));
     });
   }
   api.get('/api/calendar', async (req, res) => res.json(await operations.calendar(req.query)));

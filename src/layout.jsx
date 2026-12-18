@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity, ArrowUpRight, CalendarDays, ChevronDown, CircleHelp, ClipboardList, Gauge,
-  LayoutDashboard, LogOut, Menu, School, X,
+  LayoutDashboard, LogOut, Menu, School, X, UserRound, MessagesSquare, GraduationCap, Wallet,
 } from 'lucide-react';
 import { apiRequest, formatDate } from './api';
 import { useAuth } from './auth';
@@ -79,6 +79,12 @@ function WorkspaceShell() {
       { label: 'Pengajuan Presentasi', to: '/presentations', icon: ArrowUpRight },
       { label: 'Kalender Marketing', to: '/calendar', icon: CalendarDays },
     ] },
+    { title: 'Penerimaan', items: [
+      { label: 'Calon Siswa', to: '/candidates', icon: UserRound },
+      { label: 'Follow-up', to: '/followups', icon: MessagesSquare },
+      { label: 'Siswa Terdaftar', to: '/students', icon: GraduationCap },
+      { label: 'Pembayaran', to: '/payments', icon: Wallet },
+    ] },
     { title: 'Administrasi', items: [
       { label: 'Periode', to: '/periods', icon: CalendarDays },
       { label: 'Log Aktivitas', to: '/logs', icon: ClipboardList },
@@ -147,6 +153,10 @@ function pageTitle(path) {
   if (path.startsWith('/visits')) return 'Rute Sowan';
   if (path.startsWith('/presentations')) return 'Pengajuan Presentasi';
   if (path.startsWith('/calendar')) return 'Kalender Marketing';
+  if (path.startsWith('/candidates')) return 'Calon Siswa';
+  if (path.startsWith('/followups')) return 'Follow-up';
+  if (path.startsWith('/students')) return 'Siswa Terdaftar';
+  if (path.startsWith('/payments')) return 'Pembayaran';
   if (path.startsWith('/periods')) return 'Periode';
   if (path.startsWith('/logs')) return 'Log Aktivitas';
   return 'Workspace';

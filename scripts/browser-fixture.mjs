@@ -1,0 +1,43 @@
+import express from 'express';
+import { createServer } from 'vite';
+import { createApp } from '../server/app.mjs';
+import { createSheetFixture, period, school, user } from '../tests/helpers.mjs';
+
+const fixture = createSheetFixture({
+  periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' })],
+  schools: [school()],
+  candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
+    no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],
+  students: [{ id_siswa: 'sws_fixture', id_periode: 'prd_2026', id_casis: '', id_sekolah: 'sch_1', nama: 'Siswa Uji',
+    gelombang: 'Gelombang 1', status_registrasi: 'Confirmed', tanggal_registrasi: '2026-12-17',
+    biaya_pelatihan: 1000000, biaya_kost: 0, total_tagihan: 1000000, total_dibayar: '', sisa_tagihan: 1000000, status_pembayaran: 'Belum Bayar' }],
+  followups: [{ id_followup: 'fol_fixture', id_periode: 'prd_2026', tipe_referensi: 'Casis', id_casis: 'cas_fixture',
+    tanggal: '2026-12-17', kanal: 'WhatsApp', status: 'Planned', tanggal_followup: '2027-01-01' }],
+});
+const write = fixture.sheets.writeBatch;
+fixture.sheets.writeBatch = async (...args) => {
+  await write(...args);
+  for (const student of fixture.tables.students.records) {
+    const total = Number(student.biaya_pelatihan || 0) + Number(student.biaya_kost || 0);
+    const payments = fixture.tables.payments.records.filter(row => row.id_siswa === student.id_siswa);
+    const paid = payments.reduce((sum, row) => sum + Number(row.nominal || 0), 0);
+    Object.assign(student, { total_tagihan: total, total_dibayar: payments.length ? paid : '', sisa_tagihan: total - paid,
+      status_pembayaran: !payments.length ? 'Belum Bayar' : paid >= total ? 'Lunas' : 'Cicilan' });
+  }
+};
+const access = { async principalFromToken(token) {
+  if (token === 'fixture-owner') return user;
+  throw Object.assign(new Error('Forbidden'), { status: 403, code: 'OWNER_ONLY' });
+} };
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const app = express();
+app.use(createApp({ sheets: fixture.sheets, access, settings: { serverless: true, port: 4175 } }));
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' || !req.headers.accept?.includes('text/html')) return next();
+  try {
+    const html = await vite.transformIndexHtml(req.originalUrl, '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/tests/browser-fixture.jsx"></script></body></html>');
+    res.type('html').send(html);
+  } catch (error) { next(error); }
+});
+app.use(vite.middlewares);
+app.listen(4175, '127.0.0.1', () => console.log('Browser fixture ready at http://127.0.0.1:4175'));

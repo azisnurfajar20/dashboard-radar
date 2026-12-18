@@ -1,6 +1,6 @@
 import { TABLES } from '../server/sheets.mjs';
 
-export function createSheetFixture({ periods, schools, segments, visits, presentations } = {}) {
+export function createSheetFixture({ periods, schools, segments, visits, presentations, candidates, followups, students, payments } = {}) {
   const tables = Object.fromEntries(Object.entries(TABLES).map(([key, definition]) => [key, {
     definition,
     headers: key === 'schools' ? [...definition.required.slice(0, 3), 'TIER', ...definition.required.slice(3)]
@@ -15,10 +15,15 @@ export function createSheetFixture({ periods, schools, segments, visits, present
   insert('segments', segments);
   insert('visits', visits);
   insert('presentations', presentations);
+  insert('candidates', candidates);
+  insert('followups', followups);
+  insert('students', students);
+  insert('payments', payments);
   const writes = [];
   const sheets = {
     async readTables() { return tables; },
     async getRequest(requestId) { return tables.audit.records.find(row => row.request_id === requestId); },
+    async studentFormulaCopies() { return []; },
     async writeBatch(operations) {
       writes.push(operations);
       for (const operation of operations) {

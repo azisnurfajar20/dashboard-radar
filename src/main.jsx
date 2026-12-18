@@ -5,6 +5,7 @@ import { AuthProvider } from './auth';
 import { ProtectedLayout } from './layout';
 import { DashboardPage, LogsPage, NotFoundPage, PeriodsPage, SchoolsPage } from './pages';
 import { MarketingCalendarPage, MarketingListPage } from './marketing-pages';
+import { AdmissionPage } from './admission-pages';
 import { LoginPage } from './login';
 import './assets/css/theme.css';
 import './styles.css';
@@ -18,6 +19,7 @@ function App() {
       <Route path="visits" element={<MarketingListPage type="visits" />} />
       <Route path="presentations" element={<MarketingListPage type="presentations" />} />
       <Route path="calendar" element={<MarketingCalendarPage />} />
+      {['candidates', 'followups', 'students', 'payments'].map(type => <Route key={type} path={type} element={<AdmissionPage type={type} />} />)}
       <Route path="periods" element={<PeriodsPage />} />
       <Route path="logs" element={<LogsPage />} />
       <Route path="*" element={<NotFoundPage />} />

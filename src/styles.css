@@ -298,3 +298,12 @@ h1, h2, h3, p { margin-top: 0; }
   .marketing-day, .marketing-day-empty { min-height: 48px; padding: 4px; }
   .marketing-day-count { display: none; }
 }
+.admission-dialog { width: min(calc(100% - 24px), 760px); max-height: min(90vh, 900px); overflow: auto; }
+.admission-table td { white-space: normal; }
+.admission-table td:last-child { min-width: 125px; }
+.admissions-summary { margin: 18px 0; }
+.admissions-summary .metric-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+.admissions-summary .metric-card > strong { overflow-wrap: anywhere; }
+.admissions-agenda { margin-top: 16px; }
+.admissions-agenda h3 { font-size: 14px; color: #304963; }
+.admissions-agenda .agenda-item { display: flex; justify-content: space-between; gap: 8px; text-decoration: none; }

@@ -2,7 +2,7 @@
 
 **Reporting, Activity, Documentation, Analytics & Results**
 
-RADAR is a multi-period marketing workspace. It uses Google Sheets for operational records and Supabase Auth for sign-in and user identity. The workspace includes the dashboard, periods, schools and their period-specific tiers, Rute Sowan, Pengajuan Presentasi, Kalender Marketing, and Log Aktivitas.
+RADAR is a multi-period marketing workspace. It uses Google Sheets for operational records and Supabase Auth for sign-in and user identity. The workspace includes the dashboard, periods, schools and their period-specific tiers, Rute Sowan, Pengajuan Presentasi, Kalender Marketing, Calon Siswa, Follow-up, Siswa Terdaftar, Pembayaran, and Log Aktivitas.
 
 ## Run locally
 
@@ -29,5 +29,7 @@ The frontend is available at `http://127.0.0.1:5173`; its API runs on `http://12
 - `npm run build` — create the production frontend in `dist/`.
 - `npm start` — start the API and serve a built frontend locally.
 - `npm test` — run the project verification suite.
+- `npm run test:browser` — run desktop and mobile admission flows against an isolated local fixture. Install a Chromium-based browser first and set `BROWSER_EXECUTABLE_PATH` if Edge or Chrome is not in a standard location.
+- `npm run test:browser:fixture` — start the local-only fixture at `http://127.0.0.1:4175` for manual inspection. It uses synthetic data and has no connection to Google Sheets or Supabase.
 
 See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for the verified spreadsheet mapping, setup steps, API routes, Vercel configuration, QA results, and remaining setup requirements.

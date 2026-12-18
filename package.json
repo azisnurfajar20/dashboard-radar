@@ -3,14 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c blue,yellow \"node --watch server/index.mjs\" \"vite\"",
     "dev:api": "node --watch server/index.mjs",
     "build": "vite build",
     "start": "node server/index.mjs",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "test:browser:fixture": "node scripts/browser-fixture.mjs",
+    "test:browser": "node scripts/admissions-browser-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
@@ -27,6 +31,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.1.2",
-    "vite": "8.3.5"
+    "playwright-core": "^1.66.1",
+    "vite": "8.4.4"
   }
 }

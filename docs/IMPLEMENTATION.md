@@ -88,6 +88,25 @@ The Google key was used with a read-only scope for the live inspection. A write 
 - `GET /api/calendar?periodId=…&month=YYYY-MM` — Jakarta calendar dates and activity details for the selected month. A presentation appears on its final date, or on its initial request date as tentative. Free-text schedules without a definite date are visible in the presentation list.
 - `GET /api/logs?periodId=…` — paginated audit log for the selected period. Omitting the period returns the full log.
 
+### Admissions and payments
+
+Each of `/api/candidates`, `/api/followups`, `/api/students`, and `/api/payments` supports `GET` with `periodId`, search, filters, sorting, and pagination. Use `POST` to create and `PATCH /:id` to edit. Writes require an `Idempotency-Key`; edits also require the record's `expectedVersion`. All routes use the existing owner-only Supabase access check.
+
+| Worksheet | Mapping and behavior |
+|---|---|
+| Casis | `id_casis`, school and presentation references, period, name, phone, wave, status, notes, entry and follow-up dates, timestamps. School and presentation are optional. |
+| Followup | `id_followup`, reference type, school or candidate ID, activity date, channel, result, next action and date, status, PIC, period, updated timestamp. |
+| Siswa | `id_siswa`, candidate and school references, period, name, wave, registration status/date, training and lodging costs. The four calculated columns remain controlled by Sheets. |
+| Pembayaran | `id_pembayaran`, student and period IDs, date, payment type, stage, amount, proof reference, notes and timestamps. Proof is stored as text or a link in the existing cell. |
+
+Column matching accepts spaces, underscores, and case differences. The observed `Siswa` worksheet has no timestamps, so a version fingerprint of editable fields detects stale edits. Historical missing references stay visible and are never linked by matching names. Registration can start from a candidate or directly. A candidate can only be registered once per period.
+
+The live `Siswa` sheet uses formulas for `total_tagihan`, `total_dibayar`, `sisa_tagihan`, and `status_pembayaran`. New student rows copy each formula from an existing cell using a single Sheets batch with the new record and audit row. Existing formulas and unrelated cells are preserved. Creation stops with a clear error if a template is missing or the target contains non-formula data. Payment changes rely on the sheet formulas to recalculate. No permanent payment deletion is exposed.
+
+Dashboard admissions totals follow the selected period. Follow-up due counts include distinct linked candidates with a pending/planned follow-up or a candidate follow-up date on or before today in Asia/Jakarta. Upcoming agenda entries use the next follow-up date, with the activity date as a fallback for planned/pending follow-ups. Unavailable calculated amounts display a dash.
+
+Writes use fresh reference and version checks, an audit entry, and a batched Sheets request. Sheets has no conditional transaction spanning the preceding reads and write. Separate Vercel instances or direct spreadsheet edits can still race. Strict cross-instance guarantees require a transactional store or external coordination.
+
 School deletion is intentionally not exposed because the school worksheet has references from other modules. Activity logs are append-only in the UI. Every operational write rechecks current IDs and period locks; updates use `updated_at` when available, and create/update calls include an idempotency key in the audit log.
 
 ## Deployment
@@ -106,3 +125,10 @@ Google Sheets lacks unique constraints and a database transaction boundary. RADA
 - All 19 automated tests passed after the header update. The sheet adapter tests cover old and renamed columns, reordered writes, extra columns, and ambiguous or missing fields. Owner-access tests use simulated Supabase identities.
 - The marketing phase added tests for owner access, create and edit, idempotent replay, period isolation and locks, sparse worksheet updates, and Jakarta calendar dates. The three screens were exercised in a browser against test data. A read-only check of the live workbook found 48 sowan visits and 73 presentation requests in the active period.
 - The production build succeeded. Local smoke checks confirmed that the built login page loads the configured public client and an anonymous request to `/api/auth/me` returns HTTP 401.
+
+### Phase 4 and 5 verification
+
+- The four admission worksheets, their headers, dropdown choices, and the student formula patterns were inspected read-only. The active period returned 0 candidates, 0 follow-ups, 17 students, and 0 payments at inspection time.
+- Automated fixture tests cover creation, editing, registration, duplicate prevention, locked and cross-period data, access control, audit entries, payment recalculation, and formula-preserving batches.
+- `npm run test:browser` exercises desktop and mobile routes against an isolated local fixture. It includes registration, follow-up, payment, dashboard, and locked-period flows.
+- No write was made to the production spreadsheet during verification. Production writes require the service account's Editor access.

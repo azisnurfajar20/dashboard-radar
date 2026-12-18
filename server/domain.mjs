@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { activityPatch, availableActivityFields, filterMarketingRecords, marketingActivities, marketingEvents, marketingRecords } from './marketing.mjs';
 import { calendarDate } from '../src/marketing-dates.js';
+import { createAdmissions } from './admissions.mjs';
 
 const clean = value => String(value ?? '').trim();
 const normalizeKey = value => clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -99,9 +100,9 @@ async function requestReplay(sheets, requestId, scope) {
   return match ? { replayed: true, id: clean(match.id_referensi), action: clean(match.aksi) } : null;
 }
 
-async function commit(sheets, operations, requestId, scope, guards) {
+async function commit(sheets, operations, requestId, scope, guards, writeOptions) {
   try {
-    await sheets.writeBatch(operations, guards);
+    await sheets.writeBatch(operations, guards, writeOptions);
   } catch (error) {
     const replay = await requestReplay(sheets, requestId, scope).catch(cause => {
       if (cause.code === 'DUPLICATE_REQUEST') throw cause;
@@ -232,6 +233,7 @@ function segmentRecord(segment, schoolId, periodId, tier, updatedAt) {
 
 export function createDomain({ sheets }) {
   let writeQueue = Promise.resolve();
+  const admissions = createAdmissions({ sheets, choosePeriod, ensureOpenPeriod, byId, nextRow, auditOperation, requestReplay, commit, newRequestId, sheetTime });
 
   function serializeWrite(write) {
     return (...args) => {
@@ -264,6 +266,7 @@ export function createDomain({ sheets }) {
         schools: { total: schools.length, tiers: tierCounts },
         presentations: { total: presentations.length, statuses: countStatuses(presentations, 'status_pengajuan') },
         visits: { total: visits.length, statuses: countStatuses(visits, 'status_kunjungan') },
+        admissions: admissions.summary(tables, selected.id),
       },
       agenda,
       recentActivity: activityRows(tables, selected.id).slice(0, 8).map(row => ({
@@ -528,6 +531,8 @@ export function createDomain({ sheets }) {
 
   return {
     bootstrap, listSchools, auditLog, listMarketing, calendar,
+    listAdmissions: admissions.list,
+    saveAdmission: serializeWrite(admissions.save),
     saveSchool: serializeWrite(saveSchool),
     createPeriod: serializeWrite(createPeriod),
     periodAction: serializeWrite(periodAction),
