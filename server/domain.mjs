@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { activityPatch, availableActivityFields, filterMarketingRecords, marketingActivities, marketingEvents, marketingRecords } from './marketing.mjs';
+import { activityPatch, availableActivityFields, filterMarketingRecords, marketingActivities, marketingEvents, marketingRecords, marketingRegions } from './marketing.mjs';
 import { calendarDate } from '../src/marketing-dates.js';
 import { createAdmissions } from './admissions.mjs';
 
@@ -461,8 +461,15 @@ export function createDomain({ sheets }) {
     const { selected } = choosePeriod(tables, clean(query.periodId));
     const segments = type === 'visits' ? segmentsForPeriod(tables, selected.id) : new Map();
     const records = marketingRecords(tables, type, selected.id, segments);
+    const filtered = filterMarketingRecords(records, type, query);
+    const paginated = type === 'presentations' && query.all !== 'true' && (query.page !== undefined || query.pageSize !== undefined);
+    const positiveInteger = (value, fallback) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
+    const pageSize = Math.min(100, positiveInteger(query.pageSize, 20));
+    const page = Math.min(positiveInteger(query.page, 1), Math.max(1, Math.ceil(filtered.length / pageSize)));
     return {
-      records: filterMarketingRecords(records, type, query),
+      records: paginated ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered,
+      ...(type === 'presentations' ? { regions: marketingRegions(tables), total: filtered.length,
+        ...(paginated ? { page, pageSize } : {}) } : {}),
       fields: availableActivityFields(tables[type], type),
       periodId: selected.id,
       locked: selected.locked,

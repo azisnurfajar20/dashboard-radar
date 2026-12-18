@@ -5,6 +5,7 @@ import { AuthContext } from '../src/auth';
 import { ProtectedLayout } from '../src/layout';
 import { DashboardPage } from '../src/pages';
 import { AdmissionPage } from '../src/admission-pages';
+import { MarketingListPage } from '../src/marketing-pages';
 import '../src/assets/css/theme.css';
 import '../src/styles.css';
 
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')).render(
   <AuthContext.Provider value={auth}><BrowserRouter><Routes>
     <Route element={<ProtectedLayout />}>
       <Route index element={<DashboardPage />} />
+      <Route path="presentations" element={<MarketingListPage type="presentations" />} />
       {['candidates', 'followups', 'students', 'payments'].map(type => <Route key={type} path={type} element={<AdmissionPage type={type} />} />)}
     </Route>
   </Routes></BrowserRouter></AuthContext.Provider>,

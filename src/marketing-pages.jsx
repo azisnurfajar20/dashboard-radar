@@ -178,7 +178,7 @@ function ActivityEditor({ type, columns, record, period, onClose, onSaved }) {
   </ActivityDialog>;
 }
 
-function Filters({ type, onChange }) {
+function Filters({ type, regions, onChange }) {
   const config = pages[type];
   function apply(event) {
     event.preventDefault();
@@ -186,8 +186,12 @@ function Filters({ type, onChange }) {
     for (const [key, value] of new FormData(event.currentTarget)) if (value.trim()) filter.set(key, value.trim());
     onChange(filter.toString());
   }
-  return <form className="marketing-filters" onSubmit={apply} onReset={() => onChange('')}>
+  return <form className={'marketing-filters' + (type === 'presentations' ? ' presentation-filters' : '')} onSubmit={apply} onReset={() => onChange('')}>
     <label className="field"><span>Sekolah</span><input type="search" name="search" placeholder="Cari nama sekolah" /></label>
+    {type === 'presentations' && <label className="field"><span>Daerah</span>
+      <select name="region" disabled={!regions}><option value="">{regions ? 'Semua daerah' : 'Memuat daerah…'}</option>
+        {(regions || []).map(region => <option key={region} value={region}>{region}</option>)}
+      </select></label>}
     <label className="field"><span>{config.statusLabel}</span><select name="status"><option value="">Semua</option><Options values={config.statusOptions} /></select></label>
     {type === 'presentations' && <label className="field"><span>Status pelaksanaan</span>
       <select name="presentationStatus"><option value="">Semua</option><Options values={presentationStatuses} /></select>
@@ -205,12 +209,18 @@ function ActivityList({ type, period }) {
   const config = pages[type];
   const { reload, loading: switchingPeriod } = useWorkspace();
   const [filters, setFilters] = useState('');
+  const [page, setPage] = useState(1);
+  const [regions, setRegions] = useState(null);
   const [editor, setEditor] = useState(undefined);
   const [details, setDetails] = useState(null);
   const [message, setMessage] = useState('');
   const query = new URLSearchParams(filters);
   query.set('periodId', period.id);
+  if (type === 'presentations') query.set('page', String(page));
   const list = useMarketingResource(`/api/${type}?${query}`);
+  useEffect(() => {
+    if (list.data?.regions) setRegions(list.data.regions);
+  }, [list.data]);
   const columns = config.columns.filter(([key]) => list.data?.fields.includes(key));
   const locked = period.locked || list.data?.locked;
   const canEdit = !locked && Boolean(list.data) && !switchingPeriod;
@@ -227,7 +237,7 @@ function ActivityList({ type, period }) {
     {locked && <div className="inline-warning">Periode terkunci. Data tersedia dalam mode baca saja.</div>}
     {message && <div className="inline-warning" role="status">{message}</div>}
     <section className="surface-card table-card">
-      <Filters type={type} onChange={setFilters} />
+      <Filters type={type} regions={regions} onChange={value => { setFilters(value); setPage(1); }} />
       {list.loading ? <div className="loading-panel" role="status"><span className="spinner" />Memuat data…</div>
         : list.error ? <ErrorPanel message={list.error} onRetry={list.refresh} />
         : !list.data.records.length ? <EmptyPanel title="Belum ada hasil" detail="Pilih periode lain atau ubah filter untuk melihat kegiatan." />
@@ -237,13 +247,22 @@ function ActivityList({ type, period }) {
               {columns.map(([key, label]) => <th key={key}>{label}</th>)}<th scope="col">Aksi</th></tr></thead>
             <tbody>{list.data.records.map(record => <tr key={record.id}>
               <td><button className="school-name-button" onClick={() => setDetails(record)}><strong>{record.schoolName || '—'}</strong></button>
-                {!record.schoolLinked && <small className="marketing-unlinked">Referensi belum terhubung</small>}</td>
+                {!record.schoolLinked && <small className="marketing-unlinked">Referensi belum terhubung</small>}
+                {type === 'presentations' && <small className={record.region ? 'marketing-region' : 'marketing-unlinked'}>
+                  {record.region || 'Daerah belum terhubung'}</small>}</td>
               {type === 'visits' && <td><TierBadge tier={record.tier} /></td>}
               {columns.map(([key, , field]) => <td key={key} className={field === 'text' ? 'marketing-text-cell' : undefined}>{printField(record[key], field)}</td>)}
               <td><button className="icon-button" type="button" aria-label={`Edit ${record.schoolName}`} disabled={!canEdit} onClick={() => setEditor(record)}><Edit3 size={16} /></button></td>
             </tr>)}</tbody>
           </table>
         </div>}
+      {type === 'presentations' && list.data && list.data.total > 0 && <div className="table-pagination">
+        <span>Halaman {list.data.page} dari {Math.ceil(list.data.total / list.data.pageSize)} · {list.data.total} data</span>
+        <div><button type="button" aria-label="Halaman sebelumnya" disabled={list.data.page <= 1}
+          onClick={() => setPage(list.data.page - 1)}><ChevronLeft size={15} /></button>
+          <button type="button" aria-label="Halaman berikutnya" disabled={list.data.page * list.data.pageSize >= list.data.total}
+            onClick={() => setPage(list.data.page + 1)}><ChevronRight size={15} /></button></div>
+      </div>}
     </section>
     {editor !== undefined && !locked && <ActivityEditor type={type} columns={columns} record={editor} period={period}
       onClose={() => setEditor(undefined)} onSaved={saved} />}

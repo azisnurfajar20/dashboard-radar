@@ -33,6 +33,25 @@ try {
     await dialog().getByRole('button', { name: 'Simpan', exact: true }).click();
     await dialog().waitFor({ state: 'hidden' });
   };
+  await page.goto(base + '/presentations', { waitUntil: 'domcontentloaded' });
+  const region = page.getByLabel('Daerah', { exact: true });
+  await region.selectOption({ label: 'Pangandaran' });
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  await page.getByText('Halaman 1 dari 2 · 23 data').waitFor();
+  await page.getByRole('button', { name: 'Halaman berikutnya' }).click();
+  await page.getByText('Halaman 2 dari 2 · 23 data').waitFor();
+  await region.selectOption({ label: 'Cilacap' });
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  await page.getByText('Halaman 1 dari 1 · 1 data').waitFor();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await page.getByRole('button', { name: 'A Sekolah Lama' }).waitFor();
+  assert.equal(await region.inputValue(), '');
+  await page.getByLabel('Status pengajuan').selectOption('Allowed');
+  await page.getByLabel('Status pelaksanaan').selectOption('Scheduled');
+  await page.getByLabel('Dari tanggal').fill('2026-12-18');
+  await region.selectOption({ label: 'Cilacap' });
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  await page.getByText('Halaman 1 dari 1 · 1 data').waitFor();
   await page.goto(base + '/candidates', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Calon Uji', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Tambah calon siswa' }).click();
@@ -82,7 +101,12 @@ try {
     await mobile.getByRole('heading', { name, exact: true }).waitFor();
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   }
-  console.log('Browser fixture passed: desktop CRUD, registration, follow-up, payment, dashboard, locked period and four mobile routes.');
+  await mobile.goto(base + '/presentations', { waitUntil: 'domcontentloaded' });
+  await mobile.getByLabel('Daerah', { exact: true }).selectOption({ label: 'Pangandaran' });
+  await mobile.getByRole('button', { name: 'Terapkan' }).click();
+  await mobile.getByText('Halaman 1 dari 2 · 23 data').waitFor();
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  console.log('Browser fixture passed: presentation region filtering, reset, pagination, mobile layout and admission flows.');
 } catch (error) {
   console.error('Browser fixture diagnostic:', JSON.stringify({ url: page?.url(), errors,
     text: (await page?.locator('body').innerText().catch(() => '') || '').slice(0, 1800), server: output.slice(-1000) }));

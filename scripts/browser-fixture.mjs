@@ -5,7 +5,13 @@ import { createSheetFixture, period, school, user } from '../tests/helpers.mjs';
 
 const fixture = createSheetFixture({
   periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' })],
-  schools: [school()],
+  schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' })],
+  presentations: [
+    ...Array.from({ length: 23 }, (_, index) => ({ id_presentasi: `prs_p_${index}`, id_periode: 'prd_2026', id_sekolah: 'sch_2',
+      pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' })),
+    { id_presentasi: 'prs_c', id_periode: 'prd_2026', id_sekolah: 'sch_1', pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' },
+    { id_presentasi: 'prs_legacy', id_periode: 'prd_2026', nama_sekolah_sumber: 'A Sekolah Lama', pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' },
+  ],
   candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
     no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],
   students: [{ id_siswa: 'sws_fixture', id_periode: 'prd_2026', id_casis: '', id_sekolah: 'sch_1', nama: 'Siswa Uji',

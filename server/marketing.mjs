@@ -27,7 +27,17 @@ export const marketingActivities = {
 };
 
 const clean = value => String(value ?? '').trim();
+const regionKey = value => clean(value).normalize('NFKC').toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
 const badRequest = code => Object.assign(new Error(code), { status: 400, code });
+
+export function marketingRegions(tables) {
+  const regions = new Map();
+  for (const school of tables.schools.records) {
+    const region = clean(school.DAERAH).replace(/\s+/g, ' ');
+    if (region && !regions.has(regionKey(region))) regions.set(regionKey(region), region);
+  }
+  return [...regions.values()].sort((a, b) => a.localeCompare(b, 'id'));
+}
 
 export function availableActivityFields(table, type) {
   return Object.entries(marketingActivities[type].fields)
@@ -37,17 +47,22 @@ export function availableActivityFields(table, type) {
 
 export function marketingRecords(tables, type, periodId, segments) {
   const table = tables[type];
-  const schools = new Map(tables.schools.records.map(row => [clean(row['ID SEKOLAH']), clean(row['NAMA SEKOLAH'])]));
+  const schools = new Map();
+  for (const school of tables.schools.records) {
+    const schoolId = clean(school['ID SEKOLAH']);
+    if (schoolId) schools.set(schoolId, schools.has(schoolId) ? null : school);
+  }
   const fields = Object.entries(marketingActivities[type].fields);
   return table.records
     .filter(row => clean(row.id_periode) === periodId && clean(row[table.definition.id]))
     .map(row => {
       const schoolId = clean(row.id_sekolah);
       const recordedSchoolName = clean(row.nama_sekolah_sumber);
-      const schoolName = schools.get(schoolId) || recordedSchoolName;
+      const school = schools.get(schoolId);
+      const schoolName = clean(school?.['NAMA SEKOLAH']) || recordedSchoolName;
       return {
         id: clean(row[table.definition.id]), periodId, schoolId, schoolName, recordedSchoolName,
-        schoolLinked: Boolean(schoolId && schools.has(schoolId)),
+        schoolLinked: Boolean(schoolId && school), region: clean(school?.DAERAH),
         ...(type === 'visits' ? { tier: clean(row.tier_sumber) || clean(segments.get(schoolId)?.tier) } : {}),
         updatedAt: clean(row.updated_at),
         ...Object.fromEntries(fields.map(([key, field]) => [key, clean(row[field.column])])),
@@ -72,10 +87,14 @@ export function filterMarketingRecords(records, type, query) {
   const to = dayBoundary(query.to);
   if (from && to && from > to) throw badRequest('INVALID_DATE_RANGE');
   const search = clean(query.search).toLocaleLowerCase('id-ID');
+  const region = type === 'presentations' ? regionKey(query.region) : '';
+  const schoolId = clean(query.schoolId);
   const { statusField } = marketingActivities[type];
   return records.map(record => ({ record, day: activityDate(type, record) }))
     .filter(({ record, day }) => {
       if (search && ![record.schoolName, record.recordedSchoolName].some(name => name.toLocaleLowerCase('id-ID').includes(search))) return false;
+      if (region && (!record.schoolLinked || regionKey(record.region) !== region)) return false;
+      if (schoolId && record.schoolId !== schoolId) return false;
       if (query.status && record[statusField] !== query.status) return false;
       if (type === 'presentations' && query.presentationStatus && record.presentationStatus !== query.presentationStatus) return false;
       if ((from || to) && (!day || (from && day < from) || (to && day > to))) return false;

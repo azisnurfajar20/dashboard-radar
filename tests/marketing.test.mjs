@@ -137,3 +137,41 @@ test('marketing rejects locked periods, wrong references, invalid dates/statuses
   assert.equal((await domain.listMarketing('visits', { periodId: lockedPeriod })).records.length, 1);
   assert.equal(writes.length, 0);
 });
+
+test('presentation regions use school IDs, combine with filters and paginate after filtering', async () => {
+  const base = { id_periode: periodId, pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' };
+  const { sheets, writes } = createSheetFixture({
+    periods: [period(), period({ id_periode: lockedPeriod, nama_periode: 'Arsip', dikunci: 'Ya' })],
+    schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' }),
+      school({ 'ID SEKOLAH': 'sch_3', 'NAMA SEKOLAH': 'Tanpa daerah', DAERAH: '' }),
+      school({ 'ID SEKOLAH': 'sch_4', DAERAH: '  cilacap  ' })],
+    presentations: [
+      { ...base, id_presentasi: 'p1', id_sekolah: 'sch_1' },
+      { ...base, id_presentasi: 'p2', id_sekolah: 'sch_2' },
+      { ...base, id_presentasi: 'p3', id_sekolah: 'sch_2', status_presentasi: 'Done' },
+      { ...base, id_presentasi: 'p4', id_sekolah: '', nama_sekolah_sumber: 'SMK Pangandaran' },
+      { ...base, id_presentasi: 'p5', id_sekolah: 'sch_3' },
+      { ...base, id_presentasi: 'p6', id_sekolah: 'sch_2', id_periode: lockedPeriod },
+    ],
+  });
+  const domain = createDomain({ sheets });
+  const list = query => domain.listMarketing('presentations', { periodId, ...query });
+  const all = await list({ page: '1', pageSize: '2' });
+  assert.deepEqual(all.regions, ['Cilacap', 'Pangandaran']);
+  assert.equal(all.total, 5);
+  assert.equal(all.records.length, 2);
+  const second = await list({ page: '2', pageSize: '2' });
+  assert.equal(second.page, 2);
+  const pangandaran = await list({ region: 'pangandaran', search: 'SMK', status: 'Allowed',
+    presentationStatus: 'Scheduled', from: '2026-12-18', to: '2026-12-18', page: '1', pageSize: '2' });
+  assert.deepEqual(pangandaran.records.map(row => row.id), ['p2']);
+  assert.equal((await list({ region: 'Cilacap', schoolId: 'sch_1' })).total, 1);
+  assert.equal((await list({ region: 'Pangandaran', schoolId: 'sch_1' })).total, 0);
+  assert.deepEqual((await list({ region: 'Pangandaran', periodId: lockedPeriod })).records.map(row => row.id), ['p6']);
+  const legacy = (await list({})).records.find(row => row.id === 'p4');
+  assert.equal(legacy.schoolName, 'SMK Pangandaran');
+  assert.equal(legacy.schoolLinked, false);
+  assert.equal(legacy.region, '');
+  assert.equal((await list({})).records.find(row => row.id === 'p5').region, '');
+  assert.equal(writes.length, 0);
+});
