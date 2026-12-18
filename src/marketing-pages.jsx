@@ -5,7 +5,7 @@ import { useAuth } from './auth';
 import { useWorkspace } from './layout';
 import { EmptyPanel, ErrorPanel, PageHeading, TierBadge } from './pages';
 import { calendarDate, isDateKey, monthCells, shiftMonth, todayInJakarta } from './marketing-dates';
-import { presentationStatuses, presentationSystems, requestStatuses, visitStatuses } from './marketing-fields';
+import { presentationBadgeTone, presentationStatuses, presentationSystems, requestStatuses, visitStatuses } from './marketing-fields';
 
 const pages = {
   visits: {
@@ -68,6 +68,13 @@ function Options({ values }) {
 function printField(value, type) {
   const date = type === 'date' && calendarDate(value);
   return date ? formatDate(date) : value || '—';
+}
+
+function PresentationBadge({ field, value }) {
+  const label = String(value ?? '').trim();
+  if (!label) return <span>—</span>;
+  const tone = presentationBadgeTone(field, label);
+  return <span className={`presentation-badge presentation-badge--${tone}`} data-field={field}>{label}</span>;
 }
 
 function ActivityDetails({ type, record, onClose }) {
@@ -178,7 +185,7 @@ function ActivityEditor({ type, columns, record, period, onClose, onSaved }) {
   </ActivityDialog>;
 }
 
-function Filters({ type, regions, onChange }) {
+function Filters({ type, regions, regionsError, onChange }) {
   const config = pages[type];
   function apply(event) {
     event.preventDefault();
@@ -189,15 +196,17 @@ function Filters({ type, regions, onChange }) {
   return <form className={'marketing-filters' + (type === 'presentations' ? ' presentation-filters' : '')} onSubmit={apply} onReset={() => onChange('')}>
     <label className="field"><span>Sekolah</span><input type="search" name="search" placeholder="Cari nama sekolah" /></label>
     {type === 'presentations' && <label className="field"><span>Daerah</span>
-      <select name="region" disabled={!regions}><option value="">{regions ? 'Semua daerah' : 'Memuat daerah…'}</option>
+      <select name="region" aria-label="Daerah" disabled={!regions}><option value="">{regions ? 'Semua daerah' : regionsError ? 'Daerah gagal dimuat' : 'Memuat daerah…'}</option>
         {(regions || []).map(region => <option key={region} value={region}>{region}</option>)}
       </select></label>}
     <label className="field"><span>{config.statusLabel}</span><select name="status"><option value="">Semua</option><Options values={config.statusOptions} /></select></label>
     {type === 'presentations' && <label className="field"><span>Status pelaksanaan</span>
       <select name="presentationStatus"><option value="">Semua</option><Options values={presentationStatuses} /></select>
     </label>}
-    <label className="field"><span>Dari tanggal</span><input type="date" name="from" /></label>
-    <label className="field"><span>Sampai tanggal</span><input type="date" name="to" /></label>
+    {type === 'visits' && <>
+      <label className="field"><span>Dari tanggal</span><input type="date" name="from" /></label>
+      <label className="field"><span>Sampai tanggal</span><input type="date" name="to" /></label>
+    </>}
     <div className="marketing-controls">
       <button className="button button-primary" type="submit">Terapkan</button>
       <button className="button button-secondary" type="reset">Reset</button>
@@ -216,7 +225,11 @@ function ActivityList({ type, period }) {
   const [message, setMessage] = useState('');
   const query = new URLSearchParams(filters);
   query.set('periodId', period.id);
-  if (type === 'presentations') query.set('page', String(page));
+  if (type === 'presentations') {
+    query.delete('from');
+    query.delete('to');
+    query.set('page', String(page));
+  }
   const list = useMarketingResource(`/api/${type}?${query}`);
   useEffect(() => {
     if (list.data?.regions) setRegions(list.data.regions);
@@ -237,7 +250,7 @@ function ActivityList({ type, period }) {
     {locked && <div className="inline-warning">Periode terkunci. Data tersedia dalam mode baca saja.</div>}
     {message && <div className="inline-warning" role="status">{message}</div>}
     <section className="surface-card table-card">
-      <Filters type={type} regions={regions} onChange={value => { setFilters(value); setPage(1); }} />
+      <Filters type={type} regions={regions} regionsError={Boolean(list.error)} onChange={value => { setFilters(value); setPage(1); }} />
       {list.loading ? <div className="loading-panel" role="status"><span className="spinner" />Memuat data…</div>
         : list.error ? <ErrorPanel message={list.error} onRetry={list.refresh} />
         : !list.data.records.length ? <EmptyPanel title="Belum ada hasil" detail="Pilih periode lain atau ubah filter untuk melihat kegiatan." />
@@ -251,7 +264,10 @@ function ActivityList({ type, period }) {
                 {type === 'presentations' && <small className={record.region ? 'marketing-region' : 'marketing-unlinked'}>
                   {record.region || 'Daerah belum terhubung'}</small>}</td>
               {type === 'visits' && <td><TierBadge tier={record.tier} /></td>}
-              {columns.map(([key, , field]) => <td key={key} className={field === 'text' ? 'marketing-text-cell' : undefined}>{printField(record[key], field)}</td>)}
+              {columns.map(([key, , field]) => <td key={key} className={field === 'text' ? 'marketing-text-cell' : undefined}>
+                {type === 'presentations' && ['requestStatus', 'system', 'presentationStatus'].includes(key)
+                  ? <PresentationBadge field={key} value={record[key]} /> : printField(record[key], field)}
+              </td>)}
               <td><button className="icon-button" type="button" aria-label={`Edit ${record.schoolName}`} disabled={!canEdit} onClick={() => setEditor(record)}><Edit3 size={16} /></button></td>
             </tr>)}</tbody>
           </table>

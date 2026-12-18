@@ -255,7 +255,31 @@ h1, h2, h3, p { margin-top: 0; }
   border-bottom: 1px solid #edf1f5;
 }
 .marketing-filters .field { flex: 1 1 120px; }
+.presentation-filters .field { flex: 1 1 145px; }
 .marketing-region { display: block; margin-top: 4px; color: #526b84; }
+.presentation-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid var(--badge-border);
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.presentation-badge--gray { --badge-bg: #f1f5f9; --badge-text: #334155; --badge-border: #cbd5e1; }
+.presentation-badge--yellow { --badge-bg: #fef3c7; --badge-text: #854d0e; --badge-border: #fcd34d; }
+.presentation-badge--green { --badge-bg: #dcfce7; --badge-text: #166534; --badge-border: #86efac; }
+.presentation-badge--red { --badge-bg: #fef2f2; --badge-text: #b91c1c; --badge-border: #fca5a5; }
+.presentation-badge--dark-red { --badge-bg: #fce1e1; --badge-text: #7f1d1d; --badge-border: #e99a9a; }
+.presentation-badge--blue { --badge-bg: #dbeafe; --badge-text: #1e40af; --badge-border: #93c5fd; }
+.presentation-badge--purple { --badge-bg: #f3e8ff; --badge-text: #6b21a8; --badge-border: #d8b4fe; }
+.presentation-badge--teal { --badge-bg: #ccfbf1; --badge-text: #115e59; --badge-border: #5eead4; }
+.presentation-badge--orange { --badge-bg: #ffedd5; --badge-text: #9a3412; --badge-border: #fdba74; }
 @media (max-width: 560px) {
   .presentation-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .presentation-filters .marketing-controls { grid-column: 1 / -1; flex-wrap: wrap; }

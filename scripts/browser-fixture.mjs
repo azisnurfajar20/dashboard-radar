@@ -2,15 +2,19 @@ import express from 'express';
 import { createServer } from 'vite';
 import { createApp } from '../server/app.mjs';
 import { createSheetFixture, period, school, user } from '../tests/helpers.mjs';
+import { requestStatuses, presentationSystems, presentationStatuses } from '../src/marketing-fields.js';
 
 const fixture = createSheetFixture({
   periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' })],
   schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' })],
   presentations: [
     ...Array.from({ length: 23 }, (_, index) => ({ id_presentasi: `prs_p_${index}`, id_periode: 'prd_2026', id_sekolah: 'sch_2',
-      pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' })),
+      pengajuan_jadwal: '2026-12-18', status_pengajuan: requestStatuses[index % requestStatuses.length],
+      sistem_presentasi: presentationSystems[index % presentationSystems.length],
+      status_presentasi: presentationStatuses[index % presentationStatuses.length] })),
     { id_presentasi: 'prs_c', id_periode: 'prd_2026', id_sekolah: 'sch_1', pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' },
-    { id_presentasi: 'prs_legacy', id_periode: 'prd_2026', nama_sekolah_sumber: 'A Sekolah Lama', pengajuan_jadwal: '2026-12-18', status_pengajuan: 'Allowed', status_presentasi: 'Scheduled' },
+    { id_presentasi: 'prs_legacy', id_periode: 'prd_2026', nama_sekolah_sumber: 'A Sekolah Lama', pengajuan_jadwal: '2026-12-18',
+      status_pengajuan: 'Arsip Lama', sistem_presentasi: 'Sistem Lama', status_presentasi: '' },
   ],
   candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
     no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],

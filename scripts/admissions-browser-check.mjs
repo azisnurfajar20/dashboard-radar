@@ -34,6 +34,23 @@ try {
     await dialog().waitFor({ state: 'hidden' });
   };
   await page.goto(base + '/presentations', { waitUntil: 'domcontentloaded' });
+  const badgeColors = {
+    requestStatus: { 'Not Started': 'gray', 'On Progress': 'yellow', Allowed: 'green', Rejected: 'red', Cancelled: 'dark-red' },
+    system: { Kelas: 'blue', Aula: 'purple', Online: 'teal', Edufair: 'orange', Lainnya: 'gray' },
+    presentationStatus: { 'Not Started': 'gray', Scheduled: 'blue', Done: 'green', Cancelled: 'red' },
+  };
+  for (const [field, colors] of Object.entries(badgeColors)) {
+    for (const [label, color] of Object.entries(colors)) {
+      const matching = page.locator(`.presentation-badge[data-field="${field}"]`).filter({ hasText: new RegExp(`^${label}$`) }).first();
+      await matching.waitFor();
+      assert.ok((await matching.getAttribute('class')).includes(`presentation-badge--${color}`));
+    }
+  }
+  const legacyRow = page.getByRole('row').filter({ hasText: 'A Sekolah Lama' });
+  assert.match(await legacyRow.locator('[data-field="requestStatus"]').getAttribute('class'), /presentation-badge--gray/);
+  assert.match(await legacyRow.locator('[data-field="system"]').getAttribute('class'), /presentation-badge--gray/);
+  assert.equal(await legacyRow.locator('td').nth(5).innerText(), '—');
+  assert.equal(await page.locator('.presentation-filters input[type="date"]').count(), 0);
   const region = page.getByLabel('Daerah', { exact: true });
   await region.selectOption({ label: 'Pangandaran' });
   await page.getByRole('button', { name: 'Terapkan' }).click();
@@ -44,14 +61,45 @@ try {
   await page.getByRole('button', { name: 'Terapkan' }).click();
   await page.getByText('Halaman 1 dari 1 · 1 data').waitFor();
   await page.getByRole('button', { name: 'Reset' }).click();
-  await page.getByRole('button', { name: 'A Sekolah Lama' }).waitFor();
+  await page.getByRole('button', { name: 'A Sekolah Lama', exact: true }).waitFor();
   assert.equal(await region.inputValue(), '');
   await page.getByLabel('Status pengajuan').selectOption('Allowed');
   await page.getByLabel('Status pelaksanaan').selectOption('Scheduled');
-  await page.getByLabel('Dari tanggal').fill('2026-12-18');
+  await page.getByPlaceholder('Cari nama sekolah').fill('SMK Contoh');
   await region.selectOption({ label: 'Cilacap' });
+  const filteredResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/presentations');
   await page.getByRole('button', { name: 'Terapkan' }).click();
+  const filterQuery = new URL((await filteredResponse).url()).searchParams;
+  assert.equal(filterQuery.get('search'), 'SMK Contoh');
+  assert.equal(filterQuery.get('region'), 'Cilacap');
+  assert.equal(filterQuery.get('status'), 'Allowed');
+  assert.equal(filterQuery.get('presentationStatus'), 'Scheduled');
+  assert.equal(filterQuery.has('from') || filterQuery.has('to'), false);
   await page.getByText('Halaman 1 dari 1 · 1 data').waitFor();
+  await page.getByLabel('Pilih periode').selectOption('prd_locked');
+  await page.getByText('Belum ada hasil').waitFor();
+  await page.getByLabel('Pilih periode').selectOption('prd_2026');
+  await page.getByRole('button', { name: 'A Sekolah Lama', exact: true }).waitFor();
+  const schoolRow = page.getByRole('row').filter({ hasText: 'SMK Contoh' });
+  await schoolRow.getByRole('button', { name: 'Edit SMK Contoh' }).click();
+  for (const label of ['Pengajuan awal', 'Jadwal final', 'Tanggal realisasi']) {
+    assert.equal(await dialog().getByLabel(label).getAttribute('type'), 'date');
+  }
+  await dialog().getByLabel('Status pengajuan').selectOption('Rejected');
+  await dialog().getByLabel('Sistem presentasi').selectOption('Aula');
+  await dialog().getByLabel('Status pelaksanaan').selectOption('Done');
+  await save();
+  await schoolRow.locator('[data-field="requestStatus"]').filter({ hasText: 'Rejected' }).waitFor();
+  assert.match(await schoolRow.locator('[data-field="system"]').getAttribute('class'), /presentation-badge--purple/);
+  assert.match(await schoolRow.locator('[data-field="presentationStatus"]').getAttribute('class'), /presentation-badge--green/);
+  await page.goto(base + '/visits', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Dari tanggal').fill('2026-12-01');
+  await page.getByLabel('Sampai tanggal').fill('2026-12-31');
+  const visitResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/visits');
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  const visitQuery = new URL((await visitResponse).url()).searchParams;
+  assert.equal(visitQuery.get('from'), '2026-12-01');
+  assert.equal(visitQuery.get('to'), '2026-12-31');
   await page.goto(base + '/candidates', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Calon Uji', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Tambah calon siswa' }).click();
@@ -103,8 +151,10 @@ try {
   }
   await mobile.goto(base + '/presentations', { waitUntil: 'domcontentloaded' });
   await mobile.getByLabel('Daerah', { exact: true }).selectOption({ label: 'Pangandaran' });
+  assert.equal(await mobile.locator('.presentation-filters input[type="date"]').count(), 0);
   await mobile.getByRole('button', { name: 'Terapkan' }).click();
   await mobile.getByText('Halaman 1 dari 2 · 23 data').waitFor();
+  await mobile.locator('.presentation-badge').first().waitFor();
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   console.log('Browser fixture passed: presentation region filtering, reset, pagination, mobile layout and admission flows.');
 } catch (error) {

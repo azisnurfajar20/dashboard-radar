@@ -17,6 +17,7 @@ createRoot(document.getElementById('root')).render(
     <Route element={<ProtectedLayout />}>
       <Route index element={<DashboardPage />} />
       <Route path="presentations" element={<MarketingListPage type="presentations" />} />
+      <Route path="visits" element={<MarketingListPage type="visits" />} />
       {['candidates', 'followups', 'students', 'payments'].map(type => <Route key={type} path={type} element={<AdmissionPage type={type} />} />)}
     </Route>
   </Routes></BrowserRouter></AuthContext.Provider>,
