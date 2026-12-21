@@ -4,9 +4,11 @@ import { createApp } from '../server/app.mjs';
 import { createSheetFixture, period, school, user } from '../tests/helpers.mjs';
 import { requestStatuses, presentationSystems, presentationStatuses } from '../src/marketing-fields.js';
 
+const agendaSizes = [1, 5, 20];
 const fixture = createSheetFixture({
   periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' }),
-    period({ id_periode: 'prd_calendar', nama_periode: 'Kalender Uji', status: 'Ditutup', dikunci: 'Ya' })],
+    period({ id_periode: 'prd_calendar', nama_periode: 'Kalender Uji', status: 'Ditutup', dikunci: 'Ya' }),
+    ...agendaSizes.map(count => period({ id_periode: `prd_agenda_${count}`, nama_periode: `Agenda ${count}`, status: 'Ditutup', dikunci: 'Ya' }))],
   schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' })],
   presentations: [
     ...Array.from({ length: 23 }, (_, index) => ({ id_presentasi: `prs_p_${index}`, id_periode: 'prd_2026', id_sekolah: 'sch_2',
@@ -25,6 +27,11 @@ const fixture = createSheetFixture({
     ...['2026-12-17', '2026-12-18', '2026-12-18', ...Array(12).fill('2026-12-21')]
       .map((tanggal, index) => ({ id_sowan: `sow_calendar_${index}`, id_periode: 'prd_calendar',
         id_sekolah: 'sch_1', tanggal, status_kunjungan: 'Planned' })),
+    ...agendaSizes.flatMap(count => Array.from({ length: count }, (_, index) => ({
+      id_sowan: `sow_agenda_${count}_${index}`, id_periode: `prd_agenda_${count}`,
+      nama_sekolah_sumber: `Sekolah Agenda ${String(index + 1).padStart(2, '0')}`,
+      tanggal: new Date(Date.now() + (index + 2) * 86_400_000).toISOString(), status_kunjungan: 'Planned',
+    }))),
   ],
   candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
     no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],
@@ -34,6 +41,8 @@ const fixture = createSheetFixture({
   followups: [{ id_followup: 'fol_fixture', id_periode: 'prd_2026', tipe_referensi: 'Casis', id_casis: 'cas_fixture',
     tanggal: '2026-12-17', kanal: 'WhatsApp', status: 'Planned', tanggal_followup: '2027-01-01' }],
 });
+fixture.tables.audit.records.push({ rowNumber: 2, id_log: 'log_fixture', id_periode: 'prd_2026',
+  timestamp: '2026-12-18T08:00:00Z', aksi: 'UPDATE', entitas: 'Sekolah', ringkasan_perubahan: 'Log uji tetap tersedia' });
 const write = fixture.sheets.writeBatch;
 fixture.sheets.writeBatch = async (...args) => {
   await write(...args);

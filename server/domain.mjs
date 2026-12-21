@@ -258,7 +258,7 @@ export function createDomain({ sheets }) {
       ...presentations.map(row => ({ kind: 'Presentasi', date: spreadsheetDate(row.fix_jadwal) || spreadsheetDate(row.pengajuan_jadwal), title: clean(row.nama_sekolah_sumber), status: clean(row.status_presentasi) || clean(row.status_pengajuan), id: clean(row.id_presentasi) })),
       ...visits.map(row => ({ kind: 'Sowan', date: spreadsheetDate(row.tanggal), title: clean(row.nama_sekolah_sumber), status: clean(row.status_kunjungan), id: clean(row.id_sowan) })),
     ].filter(item => item.date && item.date.getTime() >= Date.now() - 86_400_000).map(item => ({ ...item, date: item.date.toISOString() }))
-      .sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 12);
+      .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
     return {
       periods,
       currentPeriod: selected,

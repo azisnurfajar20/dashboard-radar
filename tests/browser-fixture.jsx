@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '../src/auth';
 import { ProtectedLayout } from '../src/layout';
-import { DashboardPage } from '../src/pages';
+import { DashboardPage, LogsPage } from '../src/pages';
 import { AdmissionPage } from '../src/admission-pages';
 import { MarketingCalendarPage, MarketingListPage } from '../src/marketing-pages';
 import '../src/assets/css/theme.css';
@@ -16,6 +16,7 @@ createRoot(document.getElementById('root')).render(
   <AuthContext.Provider value={auth}><BrowserRouter><Routes>
     <Route element={<ProtectedLayout />}>
       <Route index element={<DashboardPage />} />
+      <Route path="logs" element={<LogsPage />} />
       <Route path="presentations" element={<MarketingListPage type="presentations" />} />
       <Route path="visits" element={<MarketingListPage type="visits" />} />
       <Route path="calendar" element={<MarketingCalendarPage />} />

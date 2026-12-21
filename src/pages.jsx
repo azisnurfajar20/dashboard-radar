@@ -78,14 +78,10 @@ export function DashboardPage() {
         <Link className="text-link" to="/schools">Lihat database sekolah <ArrowUpRight size={15} /></Link>
       </section>
       <section className="surface-card agenda-panel">
-        <div className="section-heading"><div><h2>Jadwal mendatang</h2><p>Jadwal presentasi dan kunjungan sekolah.</p></div><CalendarClock size={19} className="muted-icon" /></div>
-        {bootstrap.agenda?.length ? <div className="agenda-list">{bootstrap.agenda.map(item => <article className="agenda-item" key={`${item.kind}-${item.id}`}><div className={`agenda-date ${item.kind === 'Presentasi' ? 'agenda-purple' : 'agenda-blue'}`}><span>{formatDate(item.date, { day: 'numeric' })}</span><small>{formatDate(item.date, { month: 'short' })}</small></div><div className="agenda-copy"><strong>{item.title || item.kind}</strong><span>{item.kind}{item.status ? ` · ${item.status}` : ''}</span></div><time>{formatDate(item.date, { day: 'numeric', month: 'short' })}</time></article>)}</div> : <EmptyPanel title="Belum ada jadwal" detail="Jadwal kegiatan untuk periode ini akan muncul di sini." icon={CalendarClock} />}
+        <div className="section-heading"><div><h2 id="dashboard-agenda-title">Jadwal mendatang</h2><p>Jadwal presentasi dan kunjungan sekolah.</p></div><CalendarClock size={19} className="muted-icon" /></div>
+        {bootstrap.agenda?.length ? <div className="agenda-list dashboard-agenda-list" role="region" aria-labelledby="dashboard-agenda-title" tabIndex={0}>{bootstrap.agenda.map(item => <article className="agenda-item" key={`${item.kind}-${item.id}`}><div className={`agenda-date ${item.kind === 'Presentasi' ? 'agenda-purple' : 'agenda-blue'}`}><span>{formatDate(item.date, { day: 'numeric' })}</span><small>{formatDate(item.date, { month: 'short' })}</small></div><div className="agenda-copy"><strong>{item.title || item.kind}</strong><span>{item.kind}{item.status ? ` · ${item.status}` : ''}</span></div><time>{formatDate(item.date, { day: 'numeric', month: 'short' })}</time></article>)}</div> : <EmptyPanel title="Belum ada jadwal" detail="Jadwal kegiatan untuk periode ini akan muncul di sini." icon={CalendarClock} />}
       </section>
     </div>
-    <section className="surface-card activity-panel">
-      <div className="section-heading"><div><h2>Aktivitas terakhir</h2><p>Perubahan penting yang tercatat di RADAR.</p></div><Link className="text-link" to="/logs">Semua aktivitas <ArrowUpRight size={15} /></Link></div>
-      {bootstrap.recentActivity?.length ? <div className="activity-list">{bootstrap.recentActivity.map(entry => <div className="activity-row" key={entry.id}><span className="activity-marker"><Activity size={16} /></span><div><strong>{entry.summary}</strong><small>{entry.action} · {entry.entity}</small></div><time>{formatDate(entry.date, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></div>)}</div> : <div className="activity-empty"><ClipboardList size={18} /><span>Belum ada perubahan yang tercatat pada Log Aktivitas.</span></div>}
-    </section>
   </>;
 }
 

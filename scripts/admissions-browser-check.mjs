@@ -100,6 +100,36 @@ try {
   const visitQuery = new URL((await visitResponse).url()).searchParams;
   assert.equal(visitQuery.get('from'), '2026-12-01');
   assert.equal(visitQuery.get('to'), '2026-12-31');
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Jadwal mendatang' }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Aktivitas terakhir' }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: 'Semua aktivitas' }).count(), 0);
+  await page.getByLabel('Pilih periode').selectOption('prd_locked');
+  await page.getByText('Belum ada jadwal').waitFor();
+  for (const count of [1, 5, 20]) {
+    await page.getByLabel('Pilih periode').selectOption(`prd_agenda_${count}`);
+    await page.waitForFunction(n => document.querySelectorAll('.dashboard-agenda-list .agenda-item').length === n, count);
+    const list = page.getByRole('region', { name: 'Jadwal mendatang' });
+    const dimensions = await list.evaluate(el => ({ height: el.clientHeight, content: el.scrollHeight, max: getComputedStyle(el).maxHeight }));
+    assert.equal(dimensions.max, '360px');
+    assert.ok(dimensions.height <= 360);
+    if (count < 20) assert.ok(dimensions.content <= dimensions.height + 1);
+    else {
+      assert.ok(dimensions.content > dimensions.height);
+      await list.focus();
+      const heading = page.getByRole('heading', { name: 'Jadwal mendatang' });
+      const before = await heading.boundingBox();
+      await page.keyboard.press('End');
+      await page.waitForFunction(() => { const el = document.querySelector('.dashboard-agenda-list'); return el.scrollTop + el.clientHeight >= el.scrollHeight - 2; });
+      assert.deepEqual(await heading.boundingBox(), before);
+      assert.equal(await list.getByText('Sekolah Agenda 20').count(), 1);
+    }
+  }
+  await page.getByLabel('Pilih periode').selectOption('prd_2026');
+  await page.getByText('Belum ada jadwal').waitFor();
+  await page.getByRole('complementary').getByRole('link', { name: 'Log Aktivitas' }).click();
+  await page.getByRole('heading', { name: 'Log Aktivitas' }).waitFor();
+  await page.getByText('Log uji tetap tersedia').waitFor();
   await page.goto(base + '/calendar', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Pilih periode').selectOption('prd_calendar');
   await page.getByLabel('Pilih bulan').fill('2026-12');
@@ -186,7 +216,19 @@ try {
   await mobileDay.click();
   assert.equal(await mobile.locator('.marketing-agenda-item').count(), 4);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
-  console.log('Browser fixture passed: calendar markers and agenda on desktop and mobile, presentation filters and admission flows.');
+  await mobile.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await mobile.getByLabel('Pilih periode').selectOption('prd_agenda_20');
+  const mobileList = mobile.getByRole('region', { name: 'Jadwal mendatang' });
+  await mobileList.getByText('Sekolah Agenda 20').waitFor();
+  assert.equal(await mobileList.evaluate(el => getComputedStyle(el).maxHeight), '280px');
+  assert.ok(await mobileList.evaluate(el => el.scrollHeight > el.clientHeight));
+  await mobileList.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await mobileList.evaluate(el => el.scrollTop > 0));
+  assert.equal(await mobile.getByRole('heading', { name: 'Aktivitas terakhir' }).count(), 0);
+  await mobile.getByRole('button', { name: 'Buka menu' }).click();
+  await mobile.getByRole('complementary').getByRole('link', { name: 'Log Aktivitas' }).click();
+  await mobile.getByRole('heading', { name: 'Log Aktivitas' }).waitFor();
+  console.log('Browser fixture passed: dashboard agenda scrolling, audit navigation, calendar and admission flows on desktop and mobile.');
 } catch (error) {
   console.error('Browser fixture diagnostic:', JSON.stringify({ url: page?.url(), errors,
     text: (await page?.locator('body').innerText().catch(() => '') || '').slice(0, 1800), server: output.slice(-1000) }));
