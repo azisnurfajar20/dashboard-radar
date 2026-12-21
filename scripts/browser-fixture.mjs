@@ -8,6 +8,8 @@ const agendaSizes = [1, 5, 20];
 const fixture = createSheetFixture({
   periods: [period(), period({ id_periode: 'prd_locked', nama_periode: 'Arsip', status: 'Ditutup', dikunci: 'Ya' }),
     period({ id_periode: 'prd_calendar', nama_periode: 'Kalender Uji', status: 'Ditutup', dikunci: 'Ya' }),
+    period({ id_periode: 'prd_charts', nama_periode: 'Grafik Uji', status: 'Ditutup', dikunci: 'Ya',
+      tanggal_mulai: '2026-01-01', tanggal_selesai: '2026-03-31' }),
     ...agendaSizes.map(count => period({ id_periode: `prd_agenda_${count}`, nama_periode: `Agenda ${count}`, status: 'Ditutup', dikunci: 'Ya' }))],
   schools: [school(), school({ 'ID SEKOLAH': 'sch_2', 'NAMA SEKOLAH': 'SMK Pangandaran', DAERAH: 'Pangandaran' })],
   presentations: [
@@ -22,8 +24,12 @@ const fixture = createSheetFixture({
       pengajuan_jadwal: '2026-12-16', fix_jadwal: '2026-12-18', status_presentasi: 'Scheduled' },
     { id_presentasi: 'prs_calendar_tentative', id_periode: 'prd_calendar', id_sekolah: 'sch_2', pengajuan_jadwal: '2026-12-18' },
     { id_presentasi: 'prs_calendar_other', id_periode: 'prd_calendar', id_sekolah: 'sch_2', pengajuan_jadwal: '2026-12-19' },
+    { id_presentasi: 'prs_chart_1', id_periode: 'prd_charts', pengajuan_jadwal: '2026-01-10', fix_jadwal: '2026-02-12' },
+    { id_presentasi: 'prs_chart_2', id_periode: 'prd_charts', pengajuan_jadwal: '2026-02-15' },
   ],
   visits: [
+    { id_sowan: 'sow_chart_1', id_periode: 'prd_charts', tanggal: '2026-01-05' },
+    { id_sowan: 'sow_chart_2', id_periode: 'prd_charts', tanggal: '2026-03-07' },
     ...['2026-12-17', '2026-12-18', '2026-12-18', ...Array(12).fill('2026-12-21')]
       .map((tanggal, index) => ({ id_sowan: `sow_calendar_${index}`, id_periode: 'prd_calendar',
         id_sekolah: 'sch_1', tanggal, status_kunjungan: 'Planned' })),
@@ -34,10 +40,17 @@ const fixture = createSheetFixture({
     }))),
   ],
   candidates: [{ id_casis: 'cas_fixture', id_periode: 'prd_2026', id_sekolah: 'sch_1', nama: 'Calon Uji',
-    no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' }],
+    no_handphone: '08000000000', gelombang: 'Gelombang 1', status: 'New Lead', tanggal_masuk: '2026-12-17' },
+    { id_casis: 'cas_chart_1', id_periode: 'prd_charts', status: 'New Lead', tanggal_masuk: '2026-01-12' },
+    { id_casis: 'cas_chart_2', id_periode: 'prd_charts', status: 'Accepted', tanggal_masuk: '2026-02-12' },
+    { id_casis: 'cas_chart_3', id_periode: 'prd_charts', status: '', tanggal_masuk: '' }],
   students: [{ id_siswa: 'sws_fixture', id_periode: 'prd_2026', id_casis: '', id_sekolah: 'sch_1', nama: 'Siswa Uji',
     gelombang: 'Gelombang 1', status_registrasi: 'Confirmed', tanggal_registrasi: '2026-12-17',
-    biaya_pelatihan: 1000000, biaya_kost: 0, total_tagihan: 1000000, total_dibayar: '', sisa_tagihan: 1000000, status_pembayaran: 'Belum Bayar' }],
+    biaya_pelatihan: 1000000, biaya_kost: 0, total_tagihan: 1000000, total_dibayar: '', sisa_tagihan: 1000000, status_pembayaran: 'Belum Bayar' },
+    { id_siswa: 'sws_chart_1', id_periode: 'prd_charts', tanggal_registrasi: '2026-02-10', biaya_pelatihan: 1000000, sisa_tagihan: 800000 },
+    { id_siswa: 'sws_chart_2', id_periode: 'prd_charts', tanggal_registrasi: '2026-03-10', biaya_pelatihan: 500000, sisa_tagihan: 0 }],
+  payments: [{ id_pembayaran: 'pay_chart_1', id_periode: 'prd_charts', id_siswa: 'sws_chart_1', nominal: 200000 },
+    { id_pembayaran: 'pay_chart_2', id_periode: 'prd_charts', id_siswa: 'sws_chart_2', nominal: 500000 }],
   followups: [{ id_followup: 'fol_fixture', id_periode: 'prd_2026', tipe_referensi: 'Casis', id_casis: 'cas_fixture',
     tanggal: '2026-12-17', kanal: 'WhatsApp', status: 'Planned', tanggal_followup: '2027-01-01' }],
 });

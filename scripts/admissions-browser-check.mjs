@@ -104,8 +104,31 @@ try {
   await page.getByRole('heading', { name: 'Jadwal mendatang' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Aktivitas terakhir' }).count(), 0);
   assert.equal(await page.getByRole('link', { name: 'Semua aktivitas' }).count(), 0);
+  await page.getByLabel('Pilih periode').selectOption('prd_charts');
+  const marketingChart = page.getByRole('region', { name: 'Aktivitas marketing' });
+  const admissionsChart = page.getByRole('region', { name: 'Perkembangan calon siswa' });
+  const statusChart = page.getByRole('region', { name: 'Status penerimaan' });
+  const paymentChart = page.getByRole('region', { name: 'Pembayaran' });
+  await marketingChart.getByText('Lihat data grafik').waitFor();
+  await marketingChart.getByText('Lihat data grafik').click();
+  assert.equal(await marketingChart.getByRole('row').count(), 4);
+  await admissionsChart.locator('g[role="button"]').first().focus();
+  await admissionsChart.getByRole('status').getByText(/Januari 2026/).waitFor();
+  await page.keyboard.press('Escape');
+  await statusChart.locator('.status-legend').getByText('Belum diisi').waitFor();
+  await paymentChart.locator('.payment-chart').getByText(/700\.000/).waitFor();
+  await paymentChart.locator('.payment-chart').getByText(/800\.000/).waitFor();
+  await page.route('**/api/bootstrap*', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Koneksi uji gagal' }) }));
+  await page.getByLabel('Pilih periode').selectOption('prd_locked');
+  await page.getByRole('alert').getByText(/Grafik gagal dimuat/).waitFor();
+  await page.unroute('**/api/bootstrap*');
+  await page.getByRole('alert').getByRole('button', { name: 'Coba lagi' }).click();
+  await marketingChart.getByText('Lihat data grafik').waitFor();
   await page.getByLabel('Pilih periode').selectOption('prd_locked');
   await page.getByText('Belum ada jadwal').waitFor();
+  await page.getByText('Belum ada kegiatan marketing untuk periode ini.').waitFor();
+  await page.getByText('Belum ada calon siswa untuk periode ini.').waitFor();
+  await page.getByText('Belum ada data siswa atau pembayaran untuk periode ini.').waitFor();
   for (const count of [1, 5, 20]) {
     await page.getByLabel('Pilih periode').selectOption(`prd_agenda_${count}`);
     await page.waitForFunction(n => document.querySelectorAll('.dashboard-agenda-list .agenda-item').length === n, count);
@@ -190,7 +213,7 @@ try {
   await page.getByText('Periode terkunci. Data dapat dibaca dalam mode baca saja.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Tambah calon siswa' }).isDisabled(), true);
   assert.deepEqual(errors, []);
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await mobile.goto(base + '/candidates', { waitUntil: 'domcontentloaded' });
   for (const [name, path] of [['Calon Siswa', '/candidates'], ['Follow-up', '/followups'], ['Siswa Terdaftar', '/students'], ['Pembayaran', '/payments']]) {
     await mobile.getByRole('button', { name: 'Buka menu' }).click();
@@ -228,7 +251,21 @@ try {
   await mobile.getByRole('button', { name: 'Buka menu' }).click();
   await mobile.getByRole('complementary').getByRole('link', { name: 'Log Aktivitas' }).click();
   await mobile.getByRole('heading', { name: 'Log Aktivitas' }).waitFor();
-  console.log('Browser fixture passed: dashboard agenda scrolling, audit navigation, calendar and admission flows on desktop and mobile.');
+  await mobile.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await mobile.getByLabel('Pilih periode').selectOption('prd_charts');
+  const mobileCharts = mobile.locator('.dashboard-chart-card');
+  await mobile.getByRole('region', { name: 'Aktivitas marketing' }).getByText('Lihat data grafik').waitFor();
+  assert.equal(await mobileCharts.count(), 4);
+  const boxes = await Promise.all((await mobileCharts.all()).map(card => card.boundingBox()));
+  assert.ok(boxes.every(box => Math.abs(box.x - boxes[0].x) < 2));
+  assert.ok(boxes.slice(1).every((box, index) => box.y > boxes[index].y));
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  const mobileLine = mobile.getByRole('region', { name: 'Perkembangan calon siswa' });
+  await mobileLine.locator('g[role="button"]').first().tap();
+  await mobileLine.getByRole('status').getByText(/Januari 2026/).waitFor();
+  await mobileLine.getByText('Lihat data grafik').click();
+  assert.equal(await mobileLine.getByRole('row').count(), 4);
+  console.log('Browser fixture passed: dashboard charts, agenda, audit, calendar and admissions on desktop and mobile.');
 } catch (error) {
   console.error('Browser fixture diagnostic:', JSON.stringify({ url: page?.url(), errors,
     text: (await page?.locator('body').innerText().catch(() => '') || '').slice(0, 1800), server: output.slice(-1000) }));

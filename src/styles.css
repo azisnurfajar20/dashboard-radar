@@ -116,6 +116,48 @@ h1, h2, h3, p { margin-top: 0; }
 .metric-green .metric-icon { color: #378b65; background: #eaf6ef; }
 .metric-amber .metric-icon { color: #b48538; background: #fbf4e7; }
 .dashboard-lower-grid { display: grid; grid-template-columns: 1fr 1.18fr; gap: 16px; margin-bottom: 16px; }
+.dashboard-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+.dashboard-chart-card { min-width: 0; padding: 18px 20px; }
+.dashboard-chart-card .section-heading { margin-bottom: 12px; }
+.dashboard-chart-card .section-heading h2 { font-size: 16px; }
+.dashboard-chart-card .section-heading p { line-height: 1.5; font-size: 12px; color: #526b84; }
+.dashboard-chart-legend, .status-legend { list-style: none; margin: 0; padding: 0; }
+.dashboard-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.dashboard-chart-legend li, .status-legend li { display: flex; align-items: center; gap: 7px; color: #344e68; font-size: 12px; }
+.chart-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
+.monthly-chart, .status-donut { position: relative; min-width: 0; }
+.monthly-chart svg, .status-donut svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-grid-line { stroke: #dfe8f1; stroke-width: 1; }
+.chart-axis-label { fill: #526b84; font-family: inherit; font-size: 11px; }
+.chart-interaction { cursor: pointer; }
+.chart-interaction:focus-visible { outline: 2px solid var(--radar-blue); outline-offset: 2px; }
+.chart-tooltip { position: absolute; z-index: 2; top: 5px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 7px; background: #203b57; color: #fff; font-size: 12px; line-height: 1.4; pointer-events: none; white-space: nowrap; box-shadow: var(--radar-shadow); }
+.chart-data { margin-top: 10px; color: #405b73; font-size: 12px; }
+.chart-data summary { width: fit-content; cursor: pointer; color: var(--radar-blue); font-weight: 600; }
+.chart-data-scroll { max-height: 220px; overflow: auto; }
+.chart-data table { width: 100%; border-collapse: collapse; margin-top: 8px; text-align: left; }
+.chart-data th, .chart-data td { padding: 5px; border-bottom: 1px solid #e9eef4; }
+.chart-empty { display: grid; min-height: 120px; place-items: center; text-align: center; padding: 12px; color: #526b84; font-size: 12px; }
+.chart-note { color: #785b28; background: #fbf6ea; padding: 6px 9px; border-radius: 6px; font-size: 11px; line-height: 1.5; margin: 8px 0 0; }
+.status-chart-layout { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.status-donut { flex: 0 0 min(180px, 45%); }
+.donut-total { fill: #26415d; font-family: inherit; font-size: 23px; font-weight: 700; }
+.donut-tooltip { left: 50%; top: auto; bottom: 0; }
+.status-legend { display: grid; flex: 1 1 145px; gap: 7px; }
+.status-legend li span:nth-child(2) { overflow-wrap: anywhere; }
+.status-legend strong { margin-left: auto; white-space: nowrap; font-size: 10px; }
+.payment-chart { display: grid; gap: 16px; padding: 12px 0; }
+.payment-chart-row > div:first-child { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #344e68; }
+.payment-track { position: relative; height: 15px; margin-top: 5px; background: #edf2f7; border-radius: 5px; overflow: hidden; }
+.payment-bar { position: absolute; height: 100%; border-radius: 4px; }
+.payment-zero { position: absolute; z-index: 1; height: 100%; border-left: 1px solid #526b84; }
+@media (max-width: 760px) {
+  .dashboard-charts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dashboard-chart-card { padding: 15px; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
+}
 .surface-card { border: 1px solid #e9eef4; border-radius: 10px; background: #fff; box-shadow: var(--radar-shadow); }
 .tier-summary, .agenda-panel, .activity-panel { padding: 18px 20px; }
 .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 17px; }

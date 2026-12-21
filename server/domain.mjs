@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { activityPatch, availableActivityFields, filterMarketingRecords, marketingActivities, marketingEvents, marketingRecords, marketingRegions } from './marketing.mjs';
 import { calendarDate } from '../src/marketing-dates.js';
 import { createAdmissions } from './admissions.mjs';
+import { dashboardCharts } from './dashboard-charts.mjs';
 
 const clean = value => String(value ?? '').trim();
 const normalizeKey = value => clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -267,6 +268,7 @@ export function createDomain({ sheets }) {
         presentations: { total: presentations.length, statuses: countStatuses(presentations, 'status_pengajuan') },
         visits: { total: visits.length, statuses: countStatuses(visits, 'status_kunjungan') },
         admissions: admissions.summary(tables, selected.id),
+        charts: dashboardCharts(tables, selected),
       },
       agenda,
       recentActivity: activityRows(tables, selected.id).slice(0, 8).map(row => ({

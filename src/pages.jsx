@@ -8,6 +8,7 @@ import {
 import { apiRequest, downloadCsv, formatCurrency, formatDate, requestId } from './api';
 import { useAuth } from './auth';
 import { useWorkspace } from './layout';
+import { DashboardCharts } from './dashboard-charts';
 
 export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading">
@@ -71,6 +72,7 @@ export function DashboardPage() {
         </Link>)}
       </div>}
     </section>}
+    <DashboardCharts data={summary.charts} loading={loading} error={error} onRetry={reload} />
     <div className="dashboard-lower-grid">
       <section className="surface-card tier-summary">
         <div className="section-heading"><div><h2>Segmentasi sekolah</h2><p>Tier berasal dari worksheet Segmentasi Sekolah.</p></div><span className="period-pill">{bootstrap.currentPeriod.name}</span></div>
